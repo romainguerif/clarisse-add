@@ -215,6 +215,17 @@ LOOKDEV = [
         CATEGORY_LOOKDEV,
     ),
     Tool(
+        "lookdev.bake_texture_set",
+        "Bake par piece",
+        "Bake une hierarchie piece par piece, chacune isolee des autres. "
+        "Clarisse sait deja baker, mais il ne restreint jamais ce que le layer "
+        "voit : en cuisant une piece, il imprime ses voisines. Cet outil ajoute "
+        "le groupe de bake qui manque, apparie les hautes definitions par leur "
+        "nom, et sort une image par tuile UDIM.",
+        "clarisse_add.tools.bake_texture_set",
+        CATEGORY_LOOKDEV,
+    ),
+    Tool(
         "lookdev.gradient_random",
         "Gradient Random",
         "Remplit un TextureGradient de cles aleatoires entre deux couleurs, "
