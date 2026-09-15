@@ -117,7 +117,79 @@ Trois choses, parce que `cnode` n'a pas de viewport et qu'on ne lance jamais
 3. **La sonde `paint_gl`**, une demi-journee. Elle decide de tout l'apercu GPU.
    Voir `sdf-clarisse.md` §7.4.
 
-### Ou on s'est arrete, et par quoi reprendre
+### Le chantier du 2026-09-15 : le texturing
+
+Romain a change de priorite pour un contrat en cours. La question de depart --
+« le bake de Clarisse ne fait-il que de l'eclairage ? » -- est **tranchee par la
+mesure**, et la reponse est non.
+
+**Ce qui est livre et teste.** L'outil **« Bake par piece »**, onglet *Look-dev*
+du shelf, dans `clarisse_add/tools/bake_texture_set.py`. Il bake une hierarchie
+piece par piece en isolant chacune, apparie les hautes definitions par leur nom
+(`_low` / `_high`), et sort une image par tuile UDIM. Le shelf est deja
+reinstalle : le bouton est en place.
+
+**Ce que le bake de Clarisse sait faire, mesure et pas lu :**
+
+- ce n'est **pas** un bake d'eclairage : c'est un rendu dans l'espace UV, donc
+  tout ce que le layer rend, AOV compris ;
+- la **projection haute vers basse marche** -- prouve avec un plan bleu et une
+  sphere rouge posee au-dessus : modes 2 et 3 rapportent le rouge ;
+- les modes sont, dans l'ordre : **0 aucune, 1 vers l'interieur, 2 vers
+  l'exterieur, 3 les deux**. « Vers l'exterieur » lance le rayon **le long** de
+  la normale ;
+- la ou le rayon ne touche rien, on obtient **du noir**, sans repli sur la
+  matiere de l'objet ;
+- l'entree `uv_bake_geometry` est filtree sur **`SceneObject`**, pas sur
+  `Geometry` : un combiner, un bundle et un groupe passent ;
+- `uv_bake_slot` designe le **jeu d'UV**, pas un emplacement de matiere ;
+- `uv_bake_range` est la fenetre UV en quatre valeurs -- c'est par la qu'on vise
+  une tuile.
+
+**Ce qui lui manque, et c'est tout le sujet : la partition.** Aucun groupe de
+bake, aucun appariement par nom, aucun filtre par matiere. Le texte d'aide de la
+distance le dit : elle cherche **une autre geometrie** -- donc tout ce qui traine
+dans la scene. C'est pour ca que Romain devait tout separer a la main. Le levier
+existait pourtant : **l'entree `geometries` du Layer 3D est filtree sur `Group`**
+et restreint ce que le layer voit. C'est ce que l'outil branche.
+
+**Quatre pieges mesures, a ne pas redecouvrir :**
+
+- **Clarisse refuse SILENCIEUSEMENT d'ecrire dans un attribut desactive.** Tant
+  que `enable_uv_bake` vaut zero, tous les reglages du bake rejettent ce qu'on
+  leur donne, sans un mot. On croit que l'entree refuse la geometrie ;
+- **une image de bake rangee dans un sous-contexte rend du noir.** Meme groupe,
+  memes reglages, seul le contexte change. On monte donc le decor a la racine.
+  Non explique, contourne ;
+- **`ix.save_image` ajoute l'extension lui-meme** ;
+- la liste des matieres n'est dimensionnee qu'une fois la geometrie **evaluee**.
+
+**Le rendu se declenche sans commande d'API** : il n'en existe aucune. On appelle
+`compute_image`, on attend que `is_image_dirty` retombe et que
+`is_evaluating` se taise, puis `get_image` et `ix.save_image`. C'est la mecanique
+du script livre avec Clarisse, reprise telle quelle.
+
+**Ce qui reste, par ordre de valeur :**
+
+1. **Romain doit lancer l'outil sur une piece de son contrat.** Le risque connu :
+   le decalage de projection est **uniforme le long de la normale**, ce n'est pas
+   une cage maillee -- donc des trous de projection possibles sur du hard-surface
+   a aretes dures. Aucune recherche ne le dira, il faut l'essayer.
+2. **Mesurer `TextureCurvature` et `TextureOcclusion`**, qui existent deja : ce
+   sont deux des cinq entrees dont tout Substance se sert. Une demi-journee, et
+   ca peut supprimer la moitie du travail restant.
+3. **La courbure en ATTRIBUT plutot qu'en map** : si le maillage est dense,
+   l'attribut est le masque -- pas de cage, pas de rayons, pas de depliure.
+   Meilleur rapport travail/resultat de tout le dossier.
+4. Les operateurs a voisinage -- flou, distance, **flood fill** -- en filtres
+   d'image. On sait deja ecrire un `ImageFilter` : `ImageFilterBokeh` est livre.
+5. La peinture. Des semaines, pas pour ce contrat.
+
+Les deux dossiers de recherche : `baking-lowhigh.md` (ce que font Substance,
+Marmoset, xNormal et Blender) et `texturing-outils.md` (ou est le verrou
+architectural, et pourquoi un graphe de shading ne peut pas texturer).
+
+### Ou on s'est arrete cote toile, et par quoi reprendre
 
 **Reprendre par `native/fiber_pull/`.** Le CID y est ecrit et documente, le
 `.cpp` **n'existe pas** -- `python build.py fiber_pull` echouera proprement en
