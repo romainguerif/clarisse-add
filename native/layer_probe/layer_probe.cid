@@ -8,7 +8,7 @@ class "LayerProbe" "LayerScene" {
             preset "Progressif dans l'evaluation" "0"
             preset "Reevaluation a chaque passe" "1"
             output "image"
-            value 0
+            value 1
         }
         long "max_passes" {
             doc "Nombre de passes avant que l'image soit consideree comme convergee. Le bruit diminue comme 1/racine(passes)."

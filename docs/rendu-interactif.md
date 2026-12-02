@@ -22,11 +22,12 @@ Code : `native/layer_probe/` · banc : `native/tests/run_layer_probe.py` +
 | Chaque changement relance le moteur de zéro, l'image suivante le montre | **prouvé** (le disque suit l'objet, la teinte change) |
 | Rafraîchissement **sans intervention** : un minuteur de l'application resalit le layer à chaque passe, l'image est redemandée et s'affine | **prouvé** jusqu'à « l'image est sale et se recalcule » (cnode, 6 resalissures en 2,5 s, bruit RMS 0,46 → 0,19) |
 | Que l'**Image View** redemande l'image quand elle est resalie | **non vérifiable sans interface** — procédure §5 |
-| Rafraîchissement **dans** une évaluation (`update_region`, la voie du Layer 3D) | **non vérifiable sans interface** : ces appels ne font rien, voire plantent, hors `TYPE_GUI` (§3) — procédure §5 |
+| Rafraîchissement **dans** une évaluation (`update_region`, la voie du Layer 3D) | **a fait planter Clarisse** au premier essai (régions trop grandes pour l'Image View, §5 bis) ; corrigé par tuiles de 64×64, **non revérifié sous interface** |
 
-Rien de bloquant trouvé. Les deux voies de rafraîchissement sont branchées,
-au choix par l'attribut `refresh_mode`, pour qu'un seul essai dans Clarisse
-ouvert dise laquelle tient.
+Les deux voies de rafraîchissement sont branchées, au choix par l'attribut
+`refresh_mode`. **Par défaut : la voie 1** (resalissure par minuteur), qui
+n'emprunte pas le chemin `update_region` qui a planté. Un essai dans Clarisse
+ouvert dira si elle suffit ; la voie 0 corrigée reste à essayer ensuite.
 
 ---
 
@@ -85,6 +86,7 @@ table d'adresses), quand l'en-tête ne dit pas tout.
 - **Le protocole du Layer 3D [B]** — `layer_builtin.dll` importe de `ix_module.dll` exactement : `get_pyramid_source_image`, `start_progress`, `stop_progress`, `update_region`, `bucket_render_start`, `bucket_render_end`, `get_parent_image`, `get_width`, `get_height`. Le Layer 3D écrit donc **dans le canvas de la pyramide** et signale ses tuiles par `update_region`. La sonde fait pareil.
 - **[B]** `ModuleLayer::update_region` (RVA `0x11C100`) → `ModuleImage::update_region` (`module/module_image.h:307`, RVA `0x109440`) → `ImageProgress::update_region` sur `m_image_progress`, **sans tester sa nullité** (`0xCF410`). Et `ModuleLayer::start_progress` (RVA `0x11B970`) ne fait rien si `AppBase::get_type() != TYPE_GUI` (`app_base/app_base.h:67-72, 184`). Conséquence mesurée : **dans cnode, `update_region` plante** (`EXCEPTION_ACCESS_VIOLATION`). La sonde ne l'appelle qu'en `TYPE_GUI`.
 - `module/module_image.h:317` — `add_draw_region_callback` : c'est par là que l'Image View s'abonne aux régions signalées. Côté vue, donc hors de notre portée.
+- **[B] Limite côté vue : une région signalée ne doit pas dépasser 4096 pixels** (64×64). Le masque de couverture de l'Image View est un tampon de pile de 4 Ko (`widget_image_view.dll` RVA `0x713DC`, `0x7154D`). Dépasser fait planter `clarisse.exe` — c'est arrivé, §5 bis.
 
 ### Le rafraîchissement par resalissure (voie 1)
 
@@ -195,19 +197,28 @@ signature d'un rendu progressif.
 
 ## 5. Procédure d'essai pour Romain, dans Clarisse ouvert
 
+*(Révisée le 2026-12-02 après le plantage du premier essai, §5 bis.)*
+
 **Avant tout : enregistrer la scène en cours.** C'est une sonde, un plantage
 de Clarisse n'est pas exclu.
+
+**Journal de secours** : chaque ligne `[LayerProbe]` est aussi écrite, et
+vidée sur disque aussitôt, dans
+`%APPDATA%\Isotropix\Clarisse\layer_probe.log`
+(`C:\Users\Anon\AppData\Roaming\Isotropix\Clarisse\layer_probe.log`). Si
+Clarisse plante, la dernière ligne de ce fichier dit où l'on en était.
 
 ### Charger
 
 1. **Relancer Clarisse** si elle tournait déjà (une classe n'est pas chargée à
-   chaud). Le chargement automatique ne dépend pas du raccourci : il vient de
-   `clarisse.env` (`CLARISSE_STARTUP_SCRIPT` → `clarisse_add_startup.py` →
-   `scan_modules` sur `C:\Users\Anon\Desktop\ClarisseAdd\native\build`), donc
-   n'importe quel lancement de Clarisse iFX 5.0 le fait. *(Note : aucun
-   raccourci nommé « Clarisse iFX 5.0 SP14 (ClarisseAdd) » n'a été trouvé ni
-   sur le bureau ni dans le menu Démarrer de cette machine ; le lancement par
-   le menu Démarrer convient.)*
+   chaud — c'est indispensable ici : l'ancienne `layer_probe.dll` est celle
+   qui plantait). Le chargement automatique ne dépend pas du raccourci : il
+   vient de `clarisse.env` (`CLARISSE_STARTUP_SCRIPT` →
+   `clarisse_add_startup.py` → `scan_modules` sur
+   `C:\Users\Anon\Desktop\ClarisseAdd\native\build`), donc n'importe quel
+   lancement de Clarisse iFX 5.0 le fait. *(Aucun raccourci nommé « Clarisse
+   iFX 5.0 SP14 (ClarisseAdd) » n'a été trouvé ni sur le bureau ni dans le
+   menu Démarrer de cette machine ; le menu Démarrer convient.)*
 2. Contrôle : la dernière ligne de
    `%APPDATA%\Isotropix\Clarisse\clarisse_add.log` doit citer
    `layer_probe.dll` dans « classe(s) native(s) déclarée(s) depuis … ».
@@ -225,21 +236,22 @@ de Clarisse n'est pas exclu.
 4. Ouvrir la fenêtre **Log** pour voir les lignes `[LayerProbe]`.
 5. Afficher **`probe_image` dans l'Image View**.
 
-### Essai A — voie 0, « Progressif dans l'évaluation » (réglage par défaut)
+L'ordre des essais a changé : on commence par la voie 1, **désormais le
+réglage par défaut**, qui n'appelle jamais `update_region`.
 
-Ce qu'il faut voir **si ça marche** : un fond dégradé bleu-violet à damier et
-un disque jaune au centre, **très bruités au début, qui se nettoient en
-~6 s** (64 passes de 100 ms), la barre de progression qui avance. Le log
-dit « évaluation progressive … (interface : update_region actif) », puis
-« passe 8/64 … bruit RMS … », jusqu'à « fin d'évaluation … après 64 passes ».
+### Essai A — voie 1, « Réévaluation à chaque passe » (réglage par défaut)
+
+Ce qu'il faut voir **si ça marche** : un fond dégradé à damier et un disque
+jaune au centre, **très bruités au début, qui se nettoient en ~6 s** (64
+passes de 100 ms) : l'image se met à jour **une dizaine de fois par seconde
+sans qu'on touche à rien**. Le log dit « minuteur, passe 8/64 -> layer resali
+… » et « image instantanee QUALITY_FULL 640x360, passe …, bruit RMS … ».
 
 **Si ça échoue**, noter lequel :
-- l'image reste vide/grise puis apparaît **d'un coup** à la fin → la voie 0
-  ne s'affiche pas en cours d'évaluation ; on se rabattra sur la voie 1 ;
-- le log dit « évaluation interrompue par Clarisse à la passe 0 » à chaque
-  fois → `must_stop_evaluation` tombe sur une mauvaise entrée de vtable ;
-- l'interface gèle pendant les 6 s → l'évaluation n'est pas dans un fil ;
-- Clarisse plante → noter la dernière ligne `[LayerProbe]` du log.
+- le log dit « minuteur … resali » mais l'Image View ne bouge pas → la vue
+  n'écoute pas cette salissure-là ;
+- l'image apparaît propre d'emblée ou jamais → noter les dernières lignes ;
+- Clarisse plante → dernière ligne de `layer_probe.log`.
 
 ### Essai B — les changements de scène
 
@@ -252,24 +264,72 @@ dit « évaluation progressive … (interface : update_region actif) », puis
 8. Changer le **rayon** de la sphère : `salissure=0x7ff`.
    **Si ça échoue** : aucune ligne `changement` alors que la vue 3D bouge.
 
-### Essai C — voie 1, « Réévaluation à chaque passe »
+### Essai C — voie 0, « Progressif dans l'évaluation » (corrigée, à risque)
+
+**Enregistrer avant.** C'est la voie qui a planté ; elle est corrigée (§5 bis)
+mais le correctif ne peut pas se vérifier hors interface.
 
 9. Dans l'Attribute Editor du layer (`probe_image` → layer `layer_probe`),
-   groupe *probe*, passer **Refresh Mode** à « Réévaluation à chaque passe ».
-   **Si ça marche** : l'image se met à jour **une dizaine de fois par
-   seconde sans qu'on touche à rien**, de plus en plus propre ; le log dit
-   « minuteur, passe 8/64 -> layer resali … ».
-   **Si ça échoue** : le log dit « minuteur … resali » mais l'Image View ne
-   bouge pas → la vue n'écoute pas cette salissure-là.
+   groupe *probe*, passer **Refresh Mode** à « Progressif dans l'évaluation ».
+   **Si ça marche** : même image qui se nettoie, mais **pendant une seule
+   évaluation**, la barre de progression avançant. Le log dit « évaluation
+   progressive … (interface : update_region actif) », « première passe,
+   update_region en tuiles de 64 px », « première passe signalée (60
+   tuiles) », puis « passe 8/64 … » jusqu'à « fin d'évaluation ».
+   **Si ça échoue** :
+   - plantage → si la dernière ligne de `layer_probe.log` est « première
+     passe, update_region en tuiles… » sans « première passe signalée », la
+     cause n'est pas (seulement) la taille des régions ;
+   - l'image apparaît **d'un coup** à la fin → `update_region` n'affiche pas
+     en cours d'évaluation ;
+   - « évaluation interrompue par Clarisse à la passe 0 » à chaque fois →
+     `must_stop_evaluation` tombe sur une mauvaise entrée de vtable ;
+   - l'interface gèle → l'évaluation n'est pas dans un fil.
 10. Refaire l'essai B dans ce mode.
 
 Pour ralentir et mieux voir : `pass_delay_ms` à 300–500. Pour un essai court :
 `max_passes` à 16.
 
 **À rapporter** : pour A et C, « s'affine tout seul / d'un coup / jamais », et
-les lignes `[LayerProbe]` du log en cas de doute.
+la fin de `layer_probe.log` en cas de doute ou de plantage.
+
+## 5 bis. Le plantage du premier essai (2026-12-02, 11:35)
+
+**Symptôme.** `clarisse.exe` meurt en `EXCEPTION_ACCESS_VIOLATION` à
+l'affichage de `probe_image` dans l'Image View, essai voie 0, avant tout
+déplacement. Pile : pilote NVIDIA ← `glTexSubImage2D` ←
+`widget_image_view.dll +0x71553` ← paint du `GuiGlWidget`, fil principal.
+
+**Cause — certitude élevée, lue dans le binaire [B].** La fonction de
+`widget_image_view.dll` à RVA `0x71370` vide la file des régions que
+`update_region` lui envoie. Pour chaque région `{données, x, y, w, h}` elle
+téléverse les quatre plans RGBA (copie au tas, bien dimensionnée), puis un
+**masque de couverture** : `memset(pile+0x50, 0xFF, 0x1000)` (`0x713DC`), puis
+`glTexSubImage2D(…, x, y, w, h, GL_RED, GL_UNSIGNED_BYTE, pile+0x50)`
+(`0x7154D`, alignement 1). Le tampon fait **4096 octets** ; le pilote en lit
+**w×h**. La vue suppose donc des régions de **64×64 pixels au plus** — la
+taille des buckets du Layer 3D, qui ne la dépasse jamais. La sonde signalait
+l'image entière : 640×360 = 230 400 octets lus depuis un tampon de pile de
+4 Ko, le pilote sort de la pile du fil principal et plante. L'adresse de
+retour de la pile (`+0x71553`) est exactement l'instruction qui suit ce
+second `glTexSubImage2D`.
+
+**Correctif.** (1) La voie 0 n'appelle plus `update_region` que par **tuiles
+de 64×64 au plus** (60 tuiles pour 640×360), avec la progression explicite.
+Les `bucket_render_start/end` (surlignage seul) sont retirés. (2) **La voie 1
+devient le réglage par défaut** : elle n'emprunte pas ce chemin du tout.
+(3) Journal fichier `layer_probe.log`, vidé ligne à ligne.
+
+**Ce qui reste non prouvé.** Le correctif de la voie 0 ne peut s'exercer que
+sous interface (`update_region` est sauté dans cnode, §3). Le banc cnode reste
+vert (5/5) après correctif.
+
+**Leçon pour LuxCore.** Un moteur externe qui pousse ses passes dans l'Image
+View par `update_region` doit les découper en tuiles de ≤ 4096 pixels, quelle
+que soit la taille de ce qu'il a reçu.
 
 ---
+
 
 ## 6. Risques pour la suite (LuxCore)
 

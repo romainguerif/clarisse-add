@@ -66,6 +66,41 @@ extern "C" __declspec(dllimport) void *__stdcall GetProcAddress(void *module, co
 static const unsigned TIMER_MS = 50;
 
 // ---------------------------------------------------------------------------
+// Journal fichier, independant de la fenetre Log : une ligne, un fflush. Au
+// prochain plantage de Clarisse, la derniere ligne dit ou l'on en etait.
+// %APPDATA%\Isotropix\Clarisse\layer_probe.log
+// ---------------------------------------------------------------------------
+
+#include <sstream>
+#include <string>
+#include <stdlib.h>
+#include <time.h>
+
+static std::ostream& operator<<(std::ostream& o, const CoreString& s) { return o << s.get_data(); }
+
+static void probe_file(const char *level, const std::string& line)
+{
+    static std::mutex file_mutex;
+    std::lock_guard<std::mutex> lock(file_mutex);
+    const char *appdata = getenv("APPDATA");
+    if (!appdata) { static bool said = false; if (!said) { said = true; LOG_WARNING(PROBE "journal fichier : APPDATA absent"); } return; }
+    const std::string path = std::string(appdata) + "/Isotropix/Clarisse/layer_probe.log";
+    FILE *f = fopen(path.c_str(), "a");
+    if (!f) { static bool said2 = false; if (!said2) { said2 = true; LOG_WARNING(PROBE "journal fichier : ouverture impossible de " << path.c_str()); } return; }
+    char stamp[32];
+    const time_t now = time(0);
+    strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", localtime(&now));
+    fprintf(f, "%s %s %s\n", stamp, level, line.c_str());
+    fflush(f);
+    fclose(f);
+}
+
+#define PLOG(msg)  do { std::ostringstream _s; _s << msg; const std::string _l = _s.str(); \
+                        LOG_INFO(PROBE << _l.c_str()); probe_file("INFO", _l); } while (0)
+#define PWARN(msg) do { std::ostringstream _s; _s << msg; const std::string _l = _s.str(); \
+                        LOG_WARNING(PROBE << _l.c_str()); probe_file("WARN", _l); } while (0)
+
+// ---------------------------------------------------------------------------
 // Le faux moteur externe.
 // ---------------------------------------------------------------------------
 
@@ -270,7 +305,7 @@ static PyramidFn pyramid_fn()
                 "?get_pyramid_source_image@ModuleLayer@@QEBAPEAVImageHandle@@"
                 "AEBW4Level@ModuleImageQuality@@@Z");
         }
-        if (!fn) LOG_WARNING(PROBE "get_pyramid_source_image introuvable dans ix_module.dll");
+        if (!fn) PWARN("get_pyramid_source_image introuvable dans ix_module.dll");
     }
     return fn;
 }
@@ -289,7 +324,7 @@ static int app_type(const AppBase& app)
         looked = true;
         void *dll = GetModuleHandleA("ix_app_base.dll");
         if (dll) fn = (AppTypeFn)GetProcAddress(dll, "?get_type@AppBase@@QEBAAEBW4Type@1@XZ");
-        if (!fn) LOG_WARNING(PROBE "AppBase::get_type introuvable dans ix_app_base.dll");
+        if (!fn) PWARN("AppBase::get_type introuvable dans ix_app_base.dll");
     }
     return fn ? (int)fn(&app) : -1;
 }
@@ -342,8 +377,8 @@ public:
         LayerProbeModule *self = (LayerProbeModule *)data;
         ++self->m_ticks;
         self->get_object()->get_application().repeat_timer(TIMER_MS, &LayerProbeModule::on_timer, self);
-        if (self->m_ticks == 1) LOG_INFO(PROBE << self->get_object_name() << " : premier tic du minuteur");
-        if (self->attr_long("refresh_mode", 0) != 1) return;
+        if (self->m_ticks == 1) PLOG(self->get_object_name() << " : premier tic du minuteur");
+        if (self->attr_long("refresh_mode", 1) != 1) return;
         const unsigned run = self->m_engine.run_id();
         const int pass = self->m_engine.passes();
         if (pass <= 0 || (run == self->m_shown_run && pass == self->m_shown_pass)) return;
@@ -365,7 +400,7 @@ public:
         self->m_self_dirtying = false;
         const int max = self->m_engine.max_passes();
         if (pass == 1 || pass == max || (pass % 8) == 0) {
-            LOG_INFO(PROBE << self->get_object_name() << " : minuteur, passe " << pass << "/" << max
+            PLOG(self->get_object_name() << " : minuteur, passe " << pass << "/" << max
                      << " -> layer resali (" << self->m_redirties << " fois, "
                      << self->m_ticks << " tics)");
         }
@@ -378,7 +413,7 @@ protected:
         // un moteur rapide, assez lache pour ne rien couter quand rien ne bouge.
         object.get_application().add_timer(TIMER_MS, &LayerProbeModule::on_timer, this);
         m_timer_on = true;
-        LOG_INFO(PROBE << object.get_full_name() << " : module construit, minuteur pose (50 ms)");
+        PLOG(object.get_full_name() << " : module construit, minuteur pose (50 ms)");
     }
 
     void on_attribute_change(const OfAttr& attr, int& dirtiness, const int& dirtiness_flags) override {
@@ -404,7 +439,7 @@ protected:
                 }
                 char hex[64];
                 snprintf(hex, sizeof(hex), " salissure=0x%x drapeaux=0x%x", dirtiness, dirtiness_flags);
-                LOG_INFO(PROBE << get_object_name() << " : changement #" << n
+                PLOG(get_object_name() << " : changement #" << n
                          << " attribut '" << name << "'"
                          << (*source ? " -> " : "") << source << hex
                          << " -> le moteur repart de zero");
@@ -415,7 +450,7 @@ protected:
 
     void on_geometries_change(const OfAttr& attr, int& dirtiness, const int& dirtiness_flags) override {
         if (m_armed && attr_long("log_changes", 1) && !(dirtiness_flags & OfAttr::DIRTINESS_FLAG_DESERIALIZE)) {
-            LOG_INFO(PROBE << get_object_name() << " : on_geometries_change '" << attr.get_name()
+            PLOG(get_object_name() << " : on_geometries_change '" << attr.get_name()
                      << "' salissure=" << dirtiness);
         }
         ModuleLayerScene::on_geometries_change(attr, dirtiness, dirtiness_flags);
@@ -515,14 +550,14 @@ IX_MODULE_CLBK::get_image(OfObject& object, const ModuleImageQuality::Level& qua
     const EngineConfig cfg = read_config(*m);
     if (cfg.width <= 0 || cfg.height <= 0) return &ImageCanvas::get_no_image();
     if (m->m_engine.configure(cfg)) {
-        LOG_INFO(PROBE << m->get_object_name() << " : moteur (re)lance " << cfg.width << "x"
+        PLOG(m->get_object_name() << " : moteur (re)lance " << cfg.width << "x"
                  << cfg.height << ", " << cfg.max_passes << " passes de " << cfg.delay_ms
                  << " ms, disque en (" << cfg.disk_x << ", " << cfg.disk_y << ")");
     }
 
-    const long mode = m->attr_long("refresh_mode", 0);
+    const long mode = m->attr_long("refresh_mode", 1);
     const char *qname = ModuleImageQuality::get_quality_name(quality);
-    if (quality == ModuleImageQuality::QUALITY_FULL) LOG_INFO(PROBE << m->get_object_name() << " : get_image " << qname << " mode " << mode
+    if (quality == ModuleImageQuality::QUALITY_FULL) PLOG(m->get_object_name() << " : get_image " << qname << " mode " << mode
              << " (tics du minuteur jusqu'ici : " << m->m_ticks << ")");
 
     // --- Voie 0 : progressif dans l'evaluation, sur la qualite pleine. ----
@@ -538,7 +573,8 @@ IX_MODULE_CLBK::get_image(OfObject& object, const ModuleImageQuality::Level& qua
             const GMathVec4i window = canvas->get_visible_window();
             AppBase& app = object.get_application();
             // Le protocole du Layer 3D, lu dans les imports de layer_builtin.dll :
-            // get_pyramid_source_image, start_progress, bucket_render_start/end,
+            // get_pyramid_source_image, start_progress, (bucket_render_start/end,
+            // non utilises ici : pur surlignage, inutile au test),
             // update_region, stop_progress. Les trois appels de progression ne
             // valent qu'en interface graphique : ModuleLayer::start_progress ne
             // fait rien hors TYPE_GUI, et ModuleImage::update_region dereference
@@ -550,43 +586,64 @@ IX_MODULE_CLBK::get_image(OfObject& object, const ModuleImageQuality::Level& qua
             unsigned got_run = 0;
             double rms = 0.0, first_rms = -1.0;
             const auto start = std::chrono::steady_clock::now();
-            LOG_INFO(PROBE << m->get_object_name() << " : evaluation progressive " << qname << " "
+            PLOG(m->get_object_name() << " : evaluation progressive " << qname << " "
                      << window[2] << "x" << window[3] << " dans le canvas de la pyramide"
                      << (gui ? " (interface : update_region actif)" : " (sans interface : update_region saute)"));
             if (gui) m->start_progress(quality);
             for (;;) {
                 m->m_engine.wait_new_pass(run, shown, 250);
                 if (m->m_scene_generation.load() != generation || m->m_engine.run_id() != run) {
-                    LOG_INFO(PROBE << m->get_object_name() << " : scene changee pendant l'evaluation, abandon a la passe " << shown);
+                    PLOG(m->get_object_name() << " : scene changee pendant l'evaluation, abandon a la passe " << shown);
                     break;
                 }
                 if (app.must_stop_evaluation() || app.is_evaluation_interrupted()) {
-                    LOG_INFO(PROBE << m->get_object_name() << " : evaluation interrompue par Clarisse a la passe " << shown);
+                    PLOG(m->get_object_name() << " : evaluation interrompue par Clarisse a la passe " << shown);
                     break;
                 }
                 if (m->m_engine.passes() <= shown) continue;
-                if (gui) m->bucket_render_start(window, 0);
                 fill_canvas(*m, *canvas, pass, got_run, rms);
                 if (first_rms < 0.0) first_rms = rms;
                 shown = pass;
                 if (gui) {
-                    m->bucket_render_end(window, 0);
-                    m->update_region(window, true, (float)pass / (float)cfg.max_passes);
+                    // update_region PAR TUILE DE 64x64 AU PLUS, jamais l'image
+                    // entiere. L'Image View recoit chaque region signalee et la
+                    // televerse en texture ; pour son masque de couverture elle
+                    // passe a glTexSubImage2D un tampon de PILE de 4096 octets
+                    // (memset 0xFF, 0x1000) en lui annoncant w*h octets
+                    // (widget_image_view.dll RVA 0x713DC / 0x7154D). Une region
+                    // de plus de 4096 pixels fait lire le pilote au-dela de la
+                    // pile : c'est le plantage de clarisse.exe du 2026-12-02
+                    // (glTexSubImage2D <- widget_image_view+0x71553), a la
+                    // premiere passe affichee. Le Layer 3D ne le voit jamais :
+                    // ses buckets font 64x64.
+                    const int T = 64;
+                    int tiles = 0;
+                    if (pass == 1) PLOG(m->get_object_name() << " : premiere passe, update_region en tuiles de " << T << " px");
+                    for (int ty = 0; ty < window[3]; ty += T) {
+                        for (int tx = 0; tx < window[2]; tx += T) {
+                            const GMathVec4i tile(window[0] + tx, window[1] + ty,
+                                                  (window[2] - tx < T) ? window[2] - tx : T,
+                                                  (window[3] - ty < T) ? window[3] - ty : T);
+                            m->update_region(tile, true, (float)pass / (float)cfg.max_passes);
+                            ++tiles;
+                        }
+                    }
+                    if (pass == 1) PLOG(m->get_object_name() << " : premiere passe signalee (" << tiles << " tuiles)");
                 }
                 if (pass == 1 || pass >= cfg.max_passes || (pass % 8) == 0) {
-                    LOG_INFO(PROBE << m->get_object_name() << " : passe " << pass << "/" << cfg.max_passes
+                    PLOG(m->get_object_name() << " : passe " << pass << "/" << cfg.max_passes
                              << " ecrite, bruit RMS " << rms);
                 }
                 if (pass >= cfg.max_passes) break;
             }
             if (gui) m->stop_progress(handle);
             const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-            LOG_INFO(PROBE << m->get_object_name() << " : fin d'evaluation " << qname << " apres "
+            PLOG(m->get_object_name() << " : fin d'evaluation " << qname << " apres "
                      << shown << " passes en " << seconds << " s (bruit RMS " << first_rms
                      << " -> " << rms << ")");
             return canvas;
         }
-        LOG_WARNING(PROBE << "canvas de pyramide indisponible : repli sur l'image instantanee");
+        PWARN("canvas de pyramide indisponible : repli sur l'image instantanee");
     }
 
     // --- Voie 1, et qualites reduites : l'etat courant, tout de suite. ----
@@ -605,11 +662,11 @@ IX_MODULE_CLBK::get_image(OfObject& object, const ModuleImageQuality::Level& qua
     unsigned run = 0;
     double rms = 0.0;
     if (!fill_canvas(*m, *canvas, pass, run, rms)) {
-        LOG_WARNING(PROBE << "impossible d'ecrire dans le canvas " << w << "x" << h);
+        PWARN("impossible d'ecrire dans le canvas " << w << "x" << h);
         return &ImageCanvas::get_no_image();
     }
     if (mode == 1 && quality == ModuleImageQuality::QUALITY_FULL) {
-        LOG_INFO(PROBE << m->get_object_name() << " : image instantanee " << qname << " " << w << "x" << h
+        PLOG(m->get_object_name() << " : image instantanee " << qname << " " << w << "x" << h
                  << ", passe " << pass << "/" << cfg.max_passes << ", bruit RMS " << rms);
     }
     // Le canvas reste a nous : prepare_source_image le recopie (create_from /
