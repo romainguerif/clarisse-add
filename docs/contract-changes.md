@@ -250,3 +250,56 @@ chacune avec sa matrice monde) et, pour un `SceneObjectCombiner`, ses membres.
    pour ça.
    Id d'un ensemble : `<chemin de l'arbre>|<chemin du prototype>` ; id d'une
    forme : `shape:<chemin du prototype>`.
+
+## 2026-12-02 — session layer — v2.5 / v2.6 tels que le client les envoie
+
+- **`camera`** : `kind` (`perspective` | `orthographic` | `spherical`),
+  `fov_deg` (horizontal, perspective seulement, borné à ]0,1 ; 170]),
+  `ortho_width` (= `size` de `CameraOrthographic`), et si la profondeur de
+  champ est active : `fstop`, `focus_distance` (unités de scène, distance le
+  long de l'axe de visée jusqu'au `focus_object` s'il y en a un),
+  `lens_radius` = focale / (2 · f-stop) en unités de scène (focale de
+  `focal_length` ; pour `CameraPerspective`, qui n'en a pas : film de 24 mm de
+  haut au même champ vertical), `blades` (≥ 3, `CameraBokeh`). Panoramique →
+  `spherical` (360 × 180) ; fisheye → perspective plafonnée à 170°, avec
+  avertissement. Pas de `clip_*` ni de flou de bougé caméra en v2 client
+  (Clarisse ne les porte pas sur la caméra).
+- **`mesh.visibility` / `instances.visibility`** (objet, optionnel, absent =
+  tout visible) : `{camera, reflections, refractions, gi, shadows}` booléens,
+  depuis `unseen_by_camera/reflections/refractions/gi` et `cast_shadows` de
+  l'objet Clarisse. LuxCore : `camerainvisible` pour `camera` ; le reste par
+  matériau par objet (`visibility.indirect.*`, point 6 serveur ci-dessus).
+- **`light.group`** (entier ≥ 1, stable pour la vie du layer) : un groupe de
+  radiance par lumière, pour l'AOV `RADIANCE_GROUP <n>`. Le light linking
+  proprement dit (objets éclairés par certaines lumières seulement) n'a pas
+  d'équivalent LuxCore : non traduit.
+
+## 2026-12-02 (soir) — session serveur — production ready
+
+1. **`render final.write_exr`** (chemin, optionnel) : EXR linéaire multicanal
+   écrit par le serveur à la fin (beauty `R G B A` half + une couche
+   `<NOM>.<canal>` par AOV ; half pour la couleur, float pour
+   DEPTH/POSITION/normales/ID/UV). Implémenté et vérifié.
+2. **`--parent-pid <pid>`** (optionnel, ligne de commande du serveur) : le
+   serveur s'arrête si ce processus disparaît. À passer par le client (PID de
+   clarisse.exe/cnode.exe) : plus d'orphelin même si la socket reste ouverte.
+3. **`hello_ok.gpu`** (bool) : `false` si aucun GPU utilisable ; une `error`
+   claire suit, et tout `render` est refusé avec le même message.
+4. **Codes de sortie du serveur** : 0 normal, 2 exception inattendue, 3 port
+   indisponible (message sur stderr). Après `quit`, le client attend quelques
+   secondes (un `Start()` LuxCore en cours ne s'interrompt pas, ~0,7 s en
+   pratique) puis tue par handle.
+5. **Connexion** : une connexion ne compte qu'à son 1er message complet ; si
+   elle tombe avant, le serveur réécoute (course TCP de Windows observée).
+6. **`light.camera_visible`** (envoyé par le client) : `area` → émetteur
+   invisible à la caméra ; `env` → beauty prémultiplié par l'alpha (LuxCore
+   n'a pas de visibilité caméra pour une lumière infinie).
+7. **`area` en flux** : `gain = intensity × k_area / aire monde`, k_area = 1,0
+   (mesure de la session layer : Clarisse émet un flux fixe).
+8. **Caustiques** : demandées sans matériau spéculaire dans la scène →
+   PhotonGI non lancé (`log info`). Plafond de photons 4 M.
+9. **VRAM** : sous Windows (WDDM) la VRAM saturée ne produit pas d'erreur (le
+   pilote pagine en mémoire système) ; le serveur envoie un `log warn` sous
+   10 % libres (nvidia-smi) à chaque `render`.
+10. **`prefill_cache.py`** : codes 0/1/2/4, `--log`, `--timeout` — prêt pour
+    `install.py` (`python luxcore\server\prefill_cache.py --log <fichier>`).

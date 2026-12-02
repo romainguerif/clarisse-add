@@ -283,3 +283,26 @@ mais le serveur doit déjà savoir :
   demandés.
 - `status.state = done` quand le rendu final est terminé ; le client lit
   alors tout et rend la main.
+
+---
+
+# Contrat v3 — 2026-12-02 soir
+
+**Adopte tel quel** :
+- toutes les entrées de `docs/contract-changes.md` à cette date (sessions
+  layer, serveur, matériaux), dont `shape`, `instances`, `mesh.subdiv`,
+  `light.camera_visible`, `{"mat": id}`, `write_exr`, calibrage au serveur
+  (`luxcore/server/light_calibration.json`) ;
+- les changements proposés au §8 de `docs/clarisse-render-aov.md` :
+  `render.halt_time`, `done` à la première limite atteinte, `outputs` en
+  objets `{type, id}`, nommage `TYPE` / `TYPE_<id>`, conventions des AOV
+  (DEPTH en Z caméra, normales et positions dans le monde Clarisse, lignes
+  haut → bas, non prémultipliés), `camera` v3 (`kind`, `screen_window`,
+  `lens_radius`/`focus_distance`, `blades`, `environment_deg`,
+  `shutter_open`/`shutter_close`, `motion: [{time, matrix}]` qui remplace
+  `matrix_close`), et le flou de bougé des objets par `motion`.
+
+**AOV Manager** : l'AOV Editor natif de Clarisse ne travaille que sur un
+`ModuleLayer3d` (étude §2.3). `LayerLux` porte donc **sa propre liste d'AOV**
+(groupe `aov` du CID) ; chaque AOV coché devient un groupe du
+`OfChannelManager` et des canaux du canvas, écrits dans l'EXR multicanal.

@@ -1,0 +1,277 @@
+class "EtudeAovB" "LayerScene" {
+    #version 0.1
+    doc "Sonde jetable (etude Render/AOV) : module derive de ModuleLayer3d, attributs de Layer3d recopies."
+    attribute_group "output>deep" {
+        collapsed yes
+        bool "enable_deep_output" {
+            doc "If checked, the image is flagged to be rendered and saved to disk at the specified output path. Note the image supports rendering sequences. If you wish to export a still, make sure first frame and last frame have the same value."
+            value no
+        }
+        filename_save "save_deep_data_as" {
+            doc "Set the image output filename without file extension (EXR will be used). Please note that the frame number is automatically appended to the filename."
+            output "none"
+            dg_active no
+            read_only yes
+            value ""
+        }
+        long "deep_output_channels" {
+            doc "Only the selected channels will be written out."
+            preset "RGBA" "0"
+            preset "Alpha" "1"
+            value 0
+        }
+        bool "deep_output_raw_samples" {
+            doc "If checked, samples are not post-processed (merged/alpha-blended)."
+            value no
+        }
+        long "deep_output_file_type" {
+            doc "Data will be stored in the specfied format."
+            preset "Scanline" "0"
+            preset "Tiled" "1"
+            value 0
+        }
+        long "deep_output_data_precision" {
+            doc "Data channels will be stored using the selected data format. Depth channels are not impacted: they are always stored using 32-bit precision."
+            preset "Half (16-bit)" "0"
+            preset "Float (32-bit)" "1"
+            value 0
+        }
+        distance "merge_threshold" {
+            doc "If the Z distance between two samples is lower than the threshold, the samples will be merged."
+            value 0.01
+        }
+        long "max_sample_count" {
+            doc "If set, the number of samples per pixel will be limited. Samples farthest from the camera will be ignored."
+            value 0
+        }
+    }
+    attribute_group "rendering" {
+        long "pixel_aspect_ratio_mode" {
+            doc "Set how the pixel aspect ratio is defined."
+            preset "Use Image Display Ratio" "0"
+            preset "Custom Value" "1"
+            value 1
+        }
+        double "pixel_aspect_ratio" {
+            doc "Set the pixel aspect ratio to use during the rendering. This can affect the field of view."
+            numeric_range yes 0.0001 1.79769313486232e+308
+            ui_range yes 0.1 10
+            value 1
+        }
+    }
+    attribute_group "rendering>visibility" {
+        doc "For each category, set which objects are visible (used) to render the scene."
+        group "shadows" {
+            doc "Select objects used to compute shadows."
+            filter "SceneObject"
+            null_label "Use Current Context"
+            input "shading" "motion" "geometry"
+            dg_active no
+            value ""
+        }
+        reference "__shadows__" {
+            filter "Group"
+            input "shading" "motion" "geometry"
+            private yes
+            hidden yes
+            saveable no
+            dirtiness_pass_through yes
+            value ""
+        }
+        group "raytracing" {
+            doc "Select objects used to compute reflection and refraction."
+            filter "SceneObject"
+            null_label "Use Current Context"
+            input "shading" "motion" "geometry"
+            dg_active no
+            value ""
+        }
+        reference "__raytracing__" {
+            filter "Group"
+            input "shading" "motion" "geometry"
+            private yes
+            hidden yes
+            saveable no
+            dirtiness_pass_through yes
+            value ""
+        }
+        group "global_illumination" {
+            doc "Select objects used for global illumination."
+            filter "SceneObject"
+            null_label "Use Current Context"
+            input "shading" "motion" "geometry"
+            dg_active no
+            value ""
+        }
+        reference "__global_illumination__" {
+            filter "Group"
+            input "shading" "motion" "geometry"
+            private yes
+            hidden yes
+            saveable no
+            dirtiness_pass_through yes
+            value ""
+        }
+        group "matte_objects" {
+            doc "Select objects that will be considered matte for primary rays."
+            filter "SceneObject"
+            input "shading" "motion" "geometry"
+            dirtiness_pass_through yes
+            value ""
+        }
+        reference "visibility" {
+            doc "Internal attribute referencing the internal group of visibility objects when there is a group plugged in the matte objects."
+            filter "Group"
+            input "shading" "motion" "geometry"
+            private yes
+            hidden yes
+            saveable no
+            dirtiness_pass_through yes
+            value ""
+        }
+        color "matte_color" {
+            doc "Defines the matte objects color."
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        percentage "matte_alpha" {
+            doc "Defines the matte objects opacity."
+            animatable yes
+            numeric_range yes 0.0 1
+            ui_range yes 0.0 1
+            value 0.0
+        }
+    }
+    attribute_group "rendering>clipping" {
+        doc "Defines the near and far clipping planes. Objects between the camera and the near clipping plane or beyond the far clipping plane will be ignored."
+        collapsed yes
+        distance "near_clip" {
+            doc "Set the distance of the near clipping plane."
+            animatable yes
+            numeric_range yes 0.0 2147483647
+            ui_range yes 0.0 2147483647
+            value 0.0
+        }
+        long "far_clip_mode" {
+            doc "Set the clipping mode for the far clipping mode. Infinite mode does not clip."
+            preset "Infinite" "0"
+            preset "Custom" "1"
+            value 0
+        }
+        distance "custom_far_clip" {
+            doc "Set the distance of the far clipping plane."
+            animatable yes
+            numeric_range yes 0.0 2147483647
+            ui_range yes 0.0 2147483647
+            read_only yes
+            value 1
+        }
+    }
+    attribute_group "AOV" {
+        collapsed yes
+        bool "export_shading_aovs" {
+            doc "Compute and write AOVs defined in the shading graph"
+            output "image"
+            value yes
+        }
+        list<reference> "light_path_expressions" {
+            doc "List of light path expressions to export in AOV\'s."
+            filter "Group" "LightPathExpression"
+            value <empty>
+        }
+        list<reference> "arbitrary_output_variables" {
+            doc "List of aov stores to export in AOV\'s."
+            filter "Group" "AovStore"
+            value <empty>
+        }
+        string[] "selected_aov_list" {
+            hidden yes
+            value <empty>
+        }
+        bool[] "enabled_aov_list" {
+            hidden yes
+            value <empty>
+        }
+        long[] "aov_blend_override_list" {
+            hidden yes
+            value <empty>
+        }
+    }
+    attribute_group "subpixel_filters" {
+        collapsed yes
+        object[] "sub_pixel_filters" {
+            doc "List of sub pixel filters to apply on the layer."
+            filter "SubPixelFilter"
+            value <empty>
+        }
+    }
+    attribute_group "uv_baking" {
+        collapsed yes
+        bool "enable_uv_bake" {
+            doc "When enabled, the render is done in the UV space of a geometry."
+            value no
+        }
+        reference "uv_bake_geometry" {
+            doc "Set the geometry to use for the baking."
+            filter "SceneObject"
+            input "motion" "geometry"
+            read_only yes
+            value ""
+        }
+        reference "uv_bake_slot" {
+            doc "Define which UV slot is used for the baking."
+            filter "UvSlot"
+            context "default:/"
+            null_label "Use First Available"
+            read_only yes
+            value ""
+        }
+        double[4] "uv_bake_range" {
+            doc "Set the UV window to use for the baking (left, bottom, right, top)."
+            ui_range yes -10 10
+            read_only yes
+            value 0.0 0.0 1 1
+        }
+        long "uv_bake_eye_direction" {
+            doc "Set the direction of the eye for the baking."
+            preset "Normal" "0"
+            preset "Camera" "1"
+            value 0
+        }
+        long "uv_bake_projection_mode" {
+            doc "Specify the mode of the projection baking. If set to Outside the ray will be launched along the normal and bake the first hit surface. When set to Inside, the ray will be launched in the inverse direction of the normal."
+            read_only yes
+            preset "Disabled" "0"
+            preset "Inside" "1"
+            preset "Outside" "2"
+            preset "Inside & Outside" "3"
+            value 0
+        }
+        long "uv_bake_projection_normal" {
+            doc "Specify which normal it should use to launch the ray from."
+            read_only yes
+            preset "Flat" "0"
+            preset "Smooth" "1"
+            value 1
+        }
+        distance "uv_bake_projection_offset" {
+            doc "Distance from which the ray is launched from the geometry."
+            texturable yes
+            animatable yes
+            ui_range yes -1 1
+            read_only yes
+            value 0.0
+        }
+        distance "uv_bake_projection_distance" {
+            doc "Maximum distance to look for another geometry. When set to 0, the distance is infinite."
+            null_label "Infinite"
+            null_value "0.0"
+            texturable yes
+            animatable yes
+            numeric_range yes 0.0 1.79769313486232e+308
+            ui_range yes 0.0 100
+            read_only yes
+            value 0.0
+        }
+    }
+}

@@ -1,0 +1,4 @@
+class "EtudeAovA" "LayerScene" {
+    #version 0.1
+    doc "Sonde jetable (etude Render/AOV) : module ModuleLayerScene, canvas avec canaux en plus."
+}
