@@ -518,3 +518,10 @@ Banc `luxcore/tests/install_check.py` (9/9) : `--check` ; Clarisse « ouvert »
 « OK » ; venv sans pyluxcore + pip hors ligne → code 3, message clair, réglage
 intact ; vraie construction de `hello` puis « à jour ». Une installation déjà
 faite prend 2,5 s.
+
+**Calibrage area, mesure finale (banc `--real` de la session layer, contrat v3) :**
+avec `gain = intensity × 4 / A`, l'area sortait 4,04 fois trop forte pour
+4 m² comme pour 16 m². Le flux fixe était donc juste, seule l'échelle était
+fausse. `light_calibration.json` porte maintenant `area = 0,25` : au total,
+`gain = intensity / A`. Les autres types sont à moins de 9 % de Clarisse
+(env 1,00, distant 0,99, point 1,00, spot 1,06–1,09 au centre du faisceau).
