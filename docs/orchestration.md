@@ -13,6 +13,7 @@ chaque décision.
   **Shader Editor**.
 - 2026-12-02 : besoin d'alpha, holdout, shadow catcher, masques d'ombre —
   vérifiés sur GPU.
+- 2026-12-02 : **tout sort en EXR** (linéaire, multicanal, AOV en couches nommées).
 - 2026-12-02 : **« code tout, go »** — pas d'essai dans Clarisse pour
   l'instant ; tout doit fonctionner : **système de caméras, lumières par
   layer, Render Manager, AOV Manager**, matériaux. Contrat v2 publié (c4e6d32).
@@ -31,7 +32,7 @@ Demandes de changement du contrat : `docs/contract-changes.md` (ajout seulement)
 | lux-layer | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | v1 commité 11b1b4c ; en cours : calibrage, puis matériaux, géométries/instances, caméras, lumières par layer, Render/AOV |
 | lux-materiaux | local_c441658c-b1e0-4a49-a231-614a43c3823f | Opus | `native/luxcore_materials/`, `native/tests/luxcore_materials_*`, `docs/luxcore-materials.md` | lancée 2026-12-02 |
 | etude-render-aov | local_3edaccee-9220-4553-b23b-4b140ffaa1b9 | Opus | `docs/clarisse-render-aov.md`, `native/tests/etude_*` | lancée 2026-12-02 (étude, pas de code de production) |
-| fix-mirror | local_44ea3b90-9e13-49a1-9670-9c3a64f459eb | Sonnet | `native/mirror/`, `native/tests/mirror_*` | lancée 2026-12-02 |
+| fix-mirror | local_44ea3b90-9e13-49a1-9670-9c3a64f459eb | Sonnet | `native/mirror/`, `native/tests/mirror_*` | terminé, vérifié, commité a8bd2b7 |
 
 Règle git pour toutes : lecture seule (status, diff, log). Le maître commite.
 Ne jamais lancer ni tuer `clarisse.exe` ; `cnode.exe` seulement, tué par PID.
