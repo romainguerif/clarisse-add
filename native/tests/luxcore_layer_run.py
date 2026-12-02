@@ -16,9 +16,11 @@ from __future__ import print_function
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NATIVE = os.path.dirname(HERE)
@@ -94,41 +96,22 @@ def find_exr(out, stem):
     return None
 
 
-def main():
-    real = "--real" in sys.argv
-    dll = os.path.join(NATIVE, "build", "luxcore_layer.dll")
-    if not os.path.isfile(dll):
-        sys.exit("%s absent -- lancer d'abord : python build.py luxcore_layer" % dll)
-    out = os.path.join(NATIVE, "build", "luxcore_layer_out")
-    if not os.path.isdir(out):
-        os.makedirs(out)
-    for name in os.listdir(out):
-        if name.startswith("real_") if real else not name.startswith("real_"):
-            os.remove(os.path.join(out, name))
-
-    env = dict(os.environ)
-    env["CLARISSE_ADD_OUT"] = out
-    env["LUX_CHECK_MODE"] = "real" if real else "fake"
-    env.pop("CLARISSE_LUX_SERVER_SCRIPT", None)
-    if not real:
-        fake_log = os.path.join(out, "fake_server.jsonl")
-        env["CLARISSE_LUX_FAKE_LOG"] = fake_log
-        env["CLARISSE_LUX_SERVER_SCRIPT"] = os.path.join(HERE, "luxcore_layer_fake_server.py")
-
+def run_cnode(script, env, log_path, timeout):
+    """Lance cnode sur un script du banc ; tue cnode par son PID au-dela du
+    delai. Rend (sortie brute, lignes recollees) et affiche les lignes utiles."""
     command = [os.path.join(CLARISSE, "cnode.exe"),
                os.path.join(HERE, "empty.project"),
                "-module_path", os.path.join(CLARISSE, "module"), os.path.join(NATIVE, "build"),
-               "-script", os.path.join(HERE, "luxcore_layer_check.py")]
+               "-script", os.path.join(HERE, script)]
     proc = subprocess.Popen(command, cwd=CLARISSE, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    timeout = 300 if real else 120
     timer = threading.Timer(timeout, lambda: subprocess.call(["taskkill", "/F", "/PID", str(proc.pid)]))
     timer.start()
     raw = proc.communicate()[0].decode("mbcs", "replace")
     timer.cancel()
-    with open(os.path.join(out, ("real_" if real else "") + "cnode.log"), "w", encoding="utf-8") as log:
+    with open(log_path, "w", encoding="utf-8") as log:
         log.write(raw)
-
+    # cnode prefixe chaque ligne d'un horodatage et coupe les lignes longues.
     joined = re.sub(r"\r?\n {8,}(?!\d\d:\d\d:\d\d)", "", raw)
     stamp = re.compile(r"\d\d:\d\d:\d\d\s+\d+/\d+MB\s*")
     lines = []
@@ -141,7 +124,217 @@ def main():
     for line in lines:
         if keep.search(line):
             print(line)
+    return raw, lines
 
+
+# Regions de mesure du calibrage, en pixels de l'image 320x180, calculees pour
+# la camera de luxcore_layer_calib.py (0, 2, 7), tangage -12, fov vertical
+# 45,24 : la sphere (centre (0,1,0), rayon 0,5) se projette en (160, 75),
+# rayon ~15 px. SOL : bande du bas, loin des ombres portees de tous les cas.
+# SPHERE : un carre dans la moitie haute du disque.
+REGIONS = {"sol": (0, 164, 320, 14), "sphere": (153, 64, 14, 8)}
+CALIB_CASES = ["env", "sun", "lamp", "lamp_r05", "plane", "plane_r2", "spot"]
+
+
+def region_mean(tif, region):
+    x, y, w, h = region
+    return _magick_number([tif, "-alpha", "off", "-crop", "%dx%d+%d+%d" % (w, h, x, y),
+                           "-format", "%[fx:(mean.r+mean.g+mean.b)/3]", "info:"])
+
+
+def calibration(out, env):
+    """Deuxieme passe : meme scene, moteur de Clarisse et LuxCore, une lumiere
+    a la fois. Rend la liste des (verdict ok, texte)."""
+    cdir = os.path.join(out, "calib")
+    if not os.path.isdir(cdir):
+        os.makedirs(cdir)
+    shutil.rmtree(cdir, ignore_errors=True)
+    os.makedirs(cdir)
+    cenv = dict(env)
+    cenv["CLARISSE_ADD_OUT"] = cdir
+    cenv["LUX_CALIB_CASES"] = ",".join(CALIB_CASES)
+    run_cnode("luxcore_layer_calib.py", cenv, os.path.join(cdir, "cnode.log"), 400)
+    results = []
+    rows = []
+    for case in CALIB_CASES:
+        c_exr = find_exr(cdir, "calib_clarisse_%s." % case)
+        l_exr = find_exr(cdir, "calib_lux_%s." % case)
+        if not (c_exr and l_exr):
+            results.append((False, "calibrage %s : image manquante" % case))
+            continue
+        c_tif, l_tif = to_tif(c_exr), to_tif(l_exr)
+        c_png, l_png = os.path.join(cdir, "c_%s.png" % case), os.path.join(cdir, "l_%s.png" % case)
+        for tif, png in ((c_tif, c_png), (l_tif, l_png)):
+            subprocess.run([MAGICK, tif, "-alpha", "off", "-colorspace", "sRGB", png])
+        row = os.path.join(cdir, "row_%s.png" % case)
+        subprocess.run([MAGICK, c_png, l_png, "+append", row])
+        rows.append(row)
+        for rname, region in sorted(REGIONS.items()):
+            c, l = region_mean(c_tif, region), region_mean(l_tif, region)
+            ratio = l / c if c > 0 else float("inf")
+            ok = abs(ratio - 1.0) < 0.2
+            results.append((ok, "calibrage %-8s %-6s : Clarisse %.5f, LuxCore %.5f, LuxCore/Clarisse %.3f"
+                            % (case, rname, c, l, ratio)))
+    if rows:
+        subprocess.run([MAGICK] + rows + ["-append", os.path.join(cdir, "planche_clarisse_luxcore.png")])
+        print("planche (gauche Clarisse, droite LuxCore) : %s" % os.path.join(cdir, "planche_clarisse_luxcore.png"))
+    return results
+
+
+def classify(tif, expect):
+    """Verifie qu'une image du banc de pannes est ce qu'elle doit etre."""
+    size = subprocess.run([MAGICK, "identify", "-format", "%w %h", tif], stdout=subprocess.PIPE).stdout.decode().split()
+    w, h = int(size[0]), int(size[1])
+    if expect == "fake":
+        top, mid = pixel(tif, w // 2, 2), pixel(tif, w // 2, (h * 3) // 4)
+        ok = (isinstance(top, list) and isinstance(mid, list)
+              and all(abs(a - b) < 1e-3 for a, b in zip(top, (1.0, 0.0, 0.0)))
+              and all(abs(a - b) < 1e-3 for a, b in zip(mid, (0.25, 0.5, 0.75))))
+        return ok, "image du faux serveur : haut %s, milieu %s" % (top, mid)
+    stats = _magick_text([tif, "-alpha", "off", "-format",
+                          "%[fx:(mean.r+mean.g+mean.b)/3] %[fx:maxima.r] %[fx:maxima.g] %[fx:maxima.b] %[fx:minima.r]",
+                          "info:"]).split()
+    mean_, mr, mg, mb, mn = [float(v) for v in stats]
+    if expect == "message":
+        ok = mean_ < 0.2 and min(mr, mg, mb) > 0.8
+        return ok, "message dans l'image : moyenne %.3f, texte a %.2f" % (mean_, mr)
+    if expect == "finite":
+        ok = max(mr, mg, mb) == 0.0 and mn == 0.0
+        return ok, "NaN/infinis remplaces par 0 : max RVB %s %s %s" % (mr, mg, mb)
+    return False, "attendu inconnu %s" % expect
+
+
+def _magick_text(args):
+    return subprocess.run([MAGICK] + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode("mbcs", "replace")
+
+
+def faults(out, env):
+    """Banc de pannes + banc d'orphelin. Rend (verdicts, echecs)."""
+    fdir = os.path.join(out, "faults")
+    if not os.path.isdir(fdir):
+        os.makedirs(fdir)
+    shutil.rmtree(fdir, ignore_errors=True)
+    os.makedirs(fdir)
+    fenv = dict(env)
+    fenv["CLARISSE_ADD_OUT"] = fdir
+    fenv["CLARISSE_LUX_FAKE_LOG"] = os.path.join(fdir, "fake_server.jsonl")
+    fenv["CLARISSE_LUX_SERVER_SCRIPT"] = os.path.join(HERE, "luxcore_layer_fake_server.py")
+    raw, lines = run_cnode("luxcore_layer_faults.py", fenv, os.path.join(fdir, "cnode.log"), 400)
+    verdicts = [l for l in lines if "VERDICT" in l]
+    failed = [l for l in verdicts if "ECHEC" in l]
+    if "EXCEPTION_ACCESS_VIOLATION" in raw or "BILAN" not in raw:
+        line = "LUXCHECK| VERDICT ECHEC : cnode a plante ou n'est pas alle au bout (voir %s)" % os.path.join(fdir, "cnode.log")
+        print(line)
+        verdicts.append(line)
+        failed.append(line)
+    for l in lines:
+        m = re.match(r"LUXIMG\| (\S+) (\S+)", l)
+        if not m:
+            continue
+        exr = find_exr(fdir, m.group(1) + ".")
+        ok, text = classify(to_tif(exr), m.group(2)) if exr else (False, "image absente")
+        line = "LUXCHECK| VERDICT %s : %s -- %s" % ("OK   " if ok else "ECHEC", m.group(1), text)
+        print(line)
+        verdicts.append(line)
+        if not ok:
+            failed.append(line)
+        if exr:
+            subprocess.run([MAGICK, os.path.splitext(exr)[0] + ".tif", "-alpha", "off", "-colorspace", "sRGB",
+                            os.path.join(fdir, m.group(1) + ".png")])
+
+    # Orphelin : cnode tue brutalement pendant que le serveur rend.
+    odir = os.path.join(fdir, "orphan")
+    os.makedirs(odir)
+    oenv = dict(fenv)
+    oenv["CLARISSE_ADD_OUT"] = odir
+    oenv["CLARISSE_LUX_FAKE_LOG"] = os.path.join(odir, "fake_server.jsonl")
+    command = [os.path.join(CLARISSE, "cnode.exe"), os.path.join(HERE, "empty.project"),
+               "-module_path", os.path.join(CLARISSE, "module"), os.path.join(NATIVE, "build"),
+               "-script", os.path.join(HERE, "luxcore_layer_orphan.py")]
+    log = open(os.path.join(odir, "cnode.log"), "w")
+    proc = subprocess.Popen(command, cwd=CLARISSE, env=oenv, stdout=log, stderr=subprocess.STDOUT)
+    pidfile = os.path.join(odir, "orphan_pid.txt")
+    t0 = time.time()
+    while not os.path.isfile(pidfile) and time.time() - t0 < 90 and proc.poll() is None:
+        time.sleep(0.2)
+    time.sleep(0.3)
+    server = int(open(pidfile).read().strip() or 0) if os.path.isfile(pidfile) else 0
+    before = server > 0 and pid_alive(server)
+    subprocess.call(["taskkill", "/F", "/PID", str(proc.pid)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc.wait()
+    log.close()
+    time.sleep(2.0)
+    after = server > 0 and pid_alive(server)
+    ok = server > 0 and before and not after
+    line = "LUXCHECK| VERDICT %s : cnode tue par taskkill /F -> serveur %d %s" % (
+        "OK   " if ok else "ECHEC", server, "termine avec lui (Job Object)" if ok else
+        ("TOUJOURS VIVANT (orphelin)" if after else "introuvable avant le kill"))
+    print(line)
+    verdicts.append(line)
+    if not ok:
+        failed.append(line)
+        if after:
+            subprocess.call(["taskkill", "/F", "/PID", str(server)])   # ne pas laisser l'orphelin
+    return verdicts, failed
+
+
+def pid_alive(pid):
+    out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], stdout=subprocess.PIPE).stdout
+    return str(pid) in out.decode("mbcs", "replace")
+
+
+def perf(out, env, real):
+    pdir = os.path.join(out, "perf")
+    if not os.path.isdir(pdir):
+        os.makedirs(pdir)
+    penv = dict(env)
+    penv["CLARISSE_ADD_OUT"] = pdir
+    if not real:
+        penv["CLARISSE_LUX_FAKE_LOG"] = os.path.join(pdir, "fake_server.jsonl")
+        penv["CLARISSE_LUX_SERVER_SCRIPT"] = os.path.join(HERE, "luxcore_layer_fake_server.py")
+    raw, lines = run_cnode("luxcore_layer_perf.py", penv, os.path.join(pdir, "cnode.log"), 600)
+    return "perf terminee" in raw and "EXCEPTION_ACCESS_VIOLATION" not in raw
+
+
+def main():
+    if "--perf" in sys.argv:
+        out = os.path.join(NATIVE, "build", "luxcore_layer_out")
+        ok = perf(out, dict(os.environ), "--real" in sys.argv)
+        print("perf : %s" % ("termine" if ok else "ECHEC (voir le log)"))
+        return 0 if ok else 1
+    if "--faults" in sys.argv:
+        out = os.path.join(NATIVE, "build", "luxcore_layer_out")
+        if not os.path.isdir(out):
+            os.makedirs(out)
+        verdicts, failed = faults(out, dict(os.environ))
+        print("")
+        print("banc de pannes : %d verdicts, %d echecs" % (len(verdicts), len(failed)))
+        return 0 if verdicts and not failed else 1
+    real = "--real" in sys.argv
+    dll = os.path.join(NATIVE, "build", "luxcore_layer.dll")
+    if not os.path.isfile(dll):
+        sys.exit("%s absent -- lancer d'abord : python build.py luxcore_layer" % dll)
+    out = os.path.join(NATIVE, "build", "luxcore_layer_out")
+    if not os.path.isdir(out):
+        os.makedirs(out)
+    for name in os.listdir(out):
+        path = os.path.join(out, name)
+        if not os.path.isfile(path):
+            continue        # calib/, faults/, perf/ : nettoyes par leur propre banc
+        if name.startswith("real_") if real else not name.startswith("real_"):
+            os.remove(path)
+
+    env = dict(os.environ)
+    env["CLARISSE_ADD_OUT"] = out
+    env["LUX_CHECK_MODE"] = "real" if real else "fake"
+    env.pop("CLARISSE_LUX_SERVER_SCRIPT", None)
+    if not real:
+        fake_log = os.path.join(out, "fake_server.jsonl")
+        env["CLARISSE_LUX_FAKE_LOG"] = fake_log
+        env["CLARISSE_LUX_SERVER_SCRIPT"] = os.path.join(HERE, "luxcore_layer_fake_server.py")
+
+    raw, lines = run_cnode("luxcore_layer_check.py", env, os.path.join(out, ("real_" if real else "") + "cnode.log"),
+                           300 if real else 120)
     verdicts = [l for l in lines if "VERDICT" in l]
     failed = [l for l in verdicts if "ECHEC" in l]
 
@@ -202,11 +395,14 @@ def main():
             check(nolamp > 5 * floor_, "la lampe contribue : RMSE sans lampe %.5f > 5 x bruit" % nolamp)
         else:
             check(False, "images du vrai serveur manquantes : %s" % sorted(tifs))
+        # Calibrage contre le moteur de Clarisse : ecart < 20 % par lumiere.
+        for ok, text in calibration(out, env):
+            check(ok, text)
 
     crashed = "EXCEPTION_ACCESS_VIOLATION" in raw
     print("")
-    print("%d verdicts, %d echecs%s, code de sortie %s ; log complet : %s"
-          % (len(verdicts), len(failed), ", PLANTAGE" if crashed else "", proc.returncode,
+    print("%d verdicts, %d echecs%s ; log complet : %s"
+          % (len(verdicts), len(failed), ", PLANTAGE" if crashed else "",
              os.path.join(out, ("real_" if real else "") + "cnode.log")))
     return 0 if verdicts and not failed and not crashed else 1
 

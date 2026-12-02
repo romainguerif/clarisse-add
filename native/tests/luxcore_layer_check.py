@@ -337,6 +337,9 @@ verdict(len(cams) == 1 and abs(cams[0]["fov_deg"] - expected_fov) < 1e-6,
 lights = dict((e["id"], e) for e in msgs(got) if e["op"] == "light")
 verdict(sorted(e["kind"] for e in lights.values()) == ["distant", "point", "spot"],
         "lumieres : %s" % sorted((k, e["kind"]) for k, e in lights.items()))
+verdict(all(e.get("camera_visible") is False for e in lights.values()),
+        "lumieres invisibles a la camera (unseen_by_camera = yes par defaut) : %s"
+        % sorted(e.get("camera_visible") for e in lights.values()))
 spots = [e for e in lights.values() if e["kind"] == "spot"]
 verdict(spots and abs(spots[0].get("cone_deg", -1) - 20.0) < 1e-9,
         "spot : cone_angle Clarisse 40 (angle total) -> cone_deg %s (demi-angle LuxCore)"

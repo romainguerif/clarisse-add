@@ -93,3 +93,134 @@ Tranché côté client : la doc de référence de `LightPhysicalSpot` décrit
 **total**. Le client envoie désormais `cone_deg = cone_angle / 2` (demi-angle,
 ce qu'attend le serveur). Tenu par le banc faux serveur (40 → 20). À écrire
 au §2 : `spot.cone_deg` = demi-angle. Non encore confronté à un rendu Clarisse.
+10. **§2, `camera.fov_deg` (horizontal) : rien à changer au contrat**, mais
+    précision utile : LuxCore applique `fieldofview` au plus GRAND côté. Le
+    serveur passe donc l'horizontal tel quel en paysage et le convertit vers la
+    hauteur en portrait (corrigé le 2026-12-02 après la mesure de la session
+    layer ; banc `luxcore/tests/camera_check.py`).
+
+## 2026-12-02 (après-midi) — session serveur — contrat v2, ce que fait le serveur
+
+Tout est implémenté et vérifié par des bancs (détails, mesures, images :
+`docs/luxcore-serveur.md`, section « Contrat v2 côté serveur »).
+
+1. **v2.2 : `{"mat": id}`** à côté de `{"tex": id}`, pour les matériaux qui en
+   référencent d'autres (`mix.material1/2`, `twosided.frontmaterial/backmaterial`).
+   Référence inconnue → propriété ignorée + `log warn` (pas d'`error`).
+2. **v2.7, disposition des AOV** (proposée à la session layer, à graver) :
+   entrée de table = **48 octets** `{char nom[32]; uint32 canaux; uint32
+   réservé; uint64 offset}` (alignement naturel du `uint64`) ; tampons beauty à
+   `data0 = arrondi_64(64 + 48·n_aov)` (64 si `n_aov = 0`, v1 inchangée) ; AOV
+   en simple tampon après les deux beauty ; c'est le **client** qui dimensionne
+   le mapping, le serveur renvoie `error` avec `required_bytes` s'il est trop
+   petit. Nom : `NOM` ou `NOM_<id>`.
+3. **v2.7, masques** : PATHOCL n'accepte qu'un `OBJECT_ID_MASK` et qu'un
+   `MATERIAL_ID_MASK` ; au-delà, le serveur les calcule depuis l'ID (nets).
+4. **v2.7, vecteurs** : `POSITION` et `*_NORMAL` sont rendus en repère
+   Clarisse (Y haut), pas LuxCore.
+5. **v2.7, `mesh.object_id`** (entier, optionnel) : nouveau champ, nécessaire
+   pour `OBJECT_ID_MASK`. À ajouter au §2.
+6. **v2.7, `shadow_visible = false` non supporté** : LuxCore 2.11 n'a pas de
+   réglage d'ombre par objet ni par matériau connu de nous. Proposition :
+   retirer le champ du contrat (ou le garder « sans effet » documenté).
+   `camera_visible` marche (`camerainvisible`), les ombres de l'objet restent.
+7. **v2.5, sémantique** : `screen_window` 2 valeurs = décalage en fraction de
+   la largeur/hauteur, 4 valeurs = fenêtre LuxCore ; `ortho_width` = largeur
+   vue (unités monde) ; `lens_radius` en unités scène, sinon tiré de `fstop`
+   (focale équivalente 36 mm, scène en mètres) ; `spherical` = équirectangulaire ;
+   `cylindrical` non supporté par LuxCore → perspective + `log warn`.
+   Flou de bougé : deux clés seulement (`matrix` à `shutter_open`,
+   `matrix_close` à `shutter_close`).
+8. **v2.7, `render final`** : `halt_spp` et/ou `halt_time` obligatoire(s) ;
+   l'image finale est débruitée si < 64 spp (y compris la 1re) ; la session
+   reste ouverte après `done`.
+9. **v2.1, calibrage : appliqué.** Facteurs par type dans
+   `luxcore/server/light_calibration.json` (lu au démarrage) = mesures de la
+   session layer : point 3,12, spot 0,87, distant 10,45, area 1,0, env 1,0.
+   Le client n'applique aucun facteur.
+10. **Publication PATHOCL** : en plus du seuil de 4 spp, aucune image tant
+    qu'un pixel n'a aucun échantillon (sortie `SAMPLECOUNT`) — la 1re image
+    PhotonGI avait une ligne sur deux vide.
+
+## 2026-12-02 — session étude Render/AOV — v2.5 à v2.7 précisés
+
+Détails, preuves et sondes : `docs/clarisse-render-aov.md` (§8 pour ce qui
+suit, §1-2 pour les mesures cnode).
+
+1. **`render` final** : ajouter `halt_time` (s) à `halt_spp` ; `status.state =
+   done` à la première limite atteinte (aujourd'hui seulement `halt_spp`) ;
+   `stop` pendant un final → `done` avec l'image courante. Raison : en batch,
+   Clarisse appelle `get_image` **une fois par frame** et écrit ce qui revient
+   (mesuré) ; le layer bloque jusqu'à `done`.
+2. **`outputs`** : liste d'objets `{"type": "DEPTH"}`, `{"type":
+   "RADIANCE_GROUP", "id": 2}`, `{"type": "OBJECT_ID_MASK", "id": 7}` ; nom dans
+   la table shm v2.7 = `TYPE` ou `TYPE_<id>`. Conventions : `DEPTH` en Z caméra
+   (ou documenter que c'est une distance), `SHADING_NORMAL`/`POSITION` dans le
+   monde Clarisse (Y haut), lignes haut→bas, AOV non prémultipliés.
+3. **`camera`** (remplace v2.5) : `kind` (`perspective`|`orthographic`|
+   `environment`), `matrix`, `fov_deg`, `screen_window` [x0,x1,y0,y1]
+   (perspective : tangentes / tan(fov_deg/2) ; ortho : unités monde),
+   `lens_radius` + `focus_distance` (absents sans DOF ; le serveur ne suppose
+   plus un film de 36 mm), `blades`, `environment_deg`, `shutter_open`/
+   `shutter_close` (secondes) et `motion: [{time, matrix}, …]` au lieu de
+   `matrix_close`. Retirer `clip_near/far` : aucune caméra Clarisse n'en a.
+4. **`mesh` / `xform`** : `motion: [{time, matrix}, …]` optionnel (secondes) ;
+   le serveur pose `accelerator.motionblur.enable`. `mesh.camera_invisible`
+   (bool) → `camerainvisible`.
+5. **`light.group`** (v2.6) : garder le nom côté message, le serveur pose
+   `scene.lights.<n>.id` (et `emission.id` pour `area`) — LuxCore n'a pas de
+   propriété `group`.
+6. **Matériaux par objet** pour `unseen_by_reflections/refractions/gi` : id
+   `<mat>|<objet>` avec `visibility.indirect.*` ; règle de nommage seulement.
+
+## 2026-12-02 — session layer — `light.camera_visible` (bool)
+
+Toutes les lumières physiques de Clarisse ont `unseen_by_camera` (défaut
+**yes**, `LightPhysical.html`) : Clarisse ne les montre pas à la caméra, et un
+`LightPhysicalEnvironment` ne fait pas le fond (fond noir mesuré au calibrage).
+LuxCore, lui, montrait l'environnement en fond blanc. Le client envoie
+désormais dans chaque `light` : `camera_visible` = `not unseen_by_camera`.
+Au serveur de le traduire (visibilité caméra de la lumière infinie, et du
+maillage émetteur pour `area`). Demande : l'écrire au §2 (champ optionnel,
+défaut `true` pour rester compatible).
+
+## 2026-12-02 — session layer — calibrage `area` : gain ∝ 1/aire
+
+Une `LightPhysicalPlane` de Clarisse émet un flux fixe : sol éclairé
+identique pour un rayon de 1 et de 2 (0,003735). LuxCore émet une radiance.
+Règle : gain = intensity × 4 / A (A = aire monde du maillage reçu ; k = 1 pour
+le carré 2×2 par défaut). Facteurs des autres types : `docs/luxcore-layer.md` §7.
+11. **Propositions de `docs/clarisse-render-aov.md` §8 déjà acceptées par le
+    serveur** (en plus de la forme v2) : `outputs` avec `type`, `stop` → `done`
+    en final, `kind: environment` + `environment_deg`, `camera.motion` (N clés),
+    `mesh.camera_invisible`, `motion` sur `mesh`/`xform` (flou d'objet, vérifié).
+    Réponse à la question ouverte : **`DEPTH` LuxCore = distance le long du
+    rayon** (mesuré, écart 0,02 %), le layer convertit en Z.
+
+## 2026-12-02 — session matériaux — compléments à v2.2 (nodes `Lux*`)
+
+Les nodes existent (`native/luxcore_materials/`, 19 matériaux, 60 textures ;
+lecture détaillée dans `docs/luxcore-materials.md` §Lire un node). Quatre
+points que v2.2 ne dit pas et dont le layer et le serveur ont besoin :
+
+1. **Références de matériau** (`mix.material1/2`, `twosided.frontmaterial/
+   backmaterial`, `glossycoating.base`) : attribut Clarisse `reference` filtré
+   sur `Material`. Valeur envoyée : `{"mat": "<id du node>"}`, envoyé **avant**
+   le matériau qui le référence. Demande : **le serveur remplace `{"mat": id}`
+   par le nom assaini du matériau `id`**, comme il le fait pour `{"tex": id}`.
+2. **Règles d'omission** (sinon LuxCore lève une erreur ou change de branche) :
+   - chaîne, fichier ou référence **vide → propriété omise** (ex. `metal2.preset`
+     vide : LuxCore lirait un preset `""` et échouerait) ;
+   - attribut caché `lux_optional` sur chaque classe : liste `nom=@unlinked`
+     (omis s'il n'est branché sur aucune `LuxTexture*` : `bumptex`,
+     `normaltex`, `metal2.fresnel`) et `nom=valeur` (omis s'il vaut cette
+     valeur : `id=-1`).
+3. **Tableaux** : `double[2]` (`mapping.uvscale`, `mapping.uvdelta`) → liste de
+   2 ; `double[16]` (`mapping.transformation`) → liste de 16, ligne par ligne.
+   Le serveur les passe tels quels (LuxCore lit des listes de flottants).
+4. **Groupes lus** : `lux` **et** `lux_common` ; `lux_type` et `lux_optional`
+   ne sont pas des propriétés. Nom de propriété = nom d'attribut avec `__` → `.`.
+
+Écart : pas de `LuxTextureFresnelpreset` — sa propriété LuxCore s'appelle
+`name`, mot réservé de Clarisse (cmagen refuse l'attribut). `metal2.preset`
+couvre le besoin.

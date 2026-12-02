@@ -69,9 +69,16 @@ public:
     unsigned long process_id() const { return m_pid; }
 
     // --- messages (§2). `header` est un objet JSON complet, avec "op".
-    void send(const std::string& header, const std::vector<char>& payload = std::vector<char>());
+    void send(const std::string& header, std::vector<char> payload = std::vector<char>());
 
     LuxStatus status() const;
+    // Vrai si le serveur a ete lance et que son processus est mort ou que le
+    // lien TCP est tombe (il faut le relancer).
+    bool broken() const {
+        if (!server_started()) return false;
+        const LuxStatus s = status();
+        return !s.process_alive || !s.failure.empty();
+    }
     // Lignes a journaliser cote Clarisse (log/error du serveur, incidents du lien).
     std::vector<std::string> drain_messages();
 

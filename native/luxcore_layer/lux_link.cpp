@@ -302,10 +302,12 @@ bool LuxLink::read_image(std::vector<float>& planar, int dw, int dh, bool flip,
                 const int sx = (sw == dw) ? x : (int)(((long long)x * sw) / dw);
                 const float *p = row + (size_t)sx * 4;
                 const size_t d = (size_t)y * dw + x;
-                planar[d] = p[0];
-                planar[n + d] = p[1];
-                planar[2 * n + d] = p[2];
-                planar[3 * n + d] = p[3];
+                // NaN et infinis -> 0 : une valeur non finie venue du serveur ne
+                // doit pas empoisonner la composition de Clarisse.
+                for (int c = 0; c < 4; ++c) {
+                    const float v = p[c];
+                    planar[c * n + d] = (v == v && v < 3.0e38f && v > -3.0e38f) ? v : 0.0f;
+                }
             }
         }
         MemoryBarrier();
@@ -334,6 +336,26 @@ static int pick_free_port()
     }
     closesocket(s);
     return port;
+}
+
+// Un Job Object par processus Clarisse, jamais ferme explicitement :
+// KILL_ON_JOB_CLOSE tue tous les serveurs quand son dernier handle se ferme,
+// c'est-a-dire quand clarisse.exe (ou cnode.exe) se termine, de quelque facon
+// que ce soit -- fermeture, plantage, taskkill. Aucun serveur orphelin.
+static HANDLE server_job()
+{
+    static HANDLE job = [] {
+        HANDLE j = CreateJobObjectW(nullptr, nullptr);
+        if (!j) return (HANDLE)nullptr;
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (!SetInformationJobObject(j, JobObjectExtendedLimitInformation, &info, sizeof(info))) {
+            CloseHandle(j);
+            return (HANDLE)nullptr;
+        }
+        return j;
+    }();
+    return job;
 }
 
 // Environnement du serveur : celui de Clarisse, MOINS toutes les variables
@@ -409,7 +431,9 @@ bool LuxLink::start_server(const std::string& python, const std::string& script,
     PROCESS_INFORMATION pi = {};
     std::vector<wchar_t> cmdline(cmd.begin(), cmd.end());
     cmdline.push_back(L'\0');
-    const DWORD flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
+    // Suspendu, le temps de le mettre dans le Job Object : il ne peut rien
+    // lancer lui-meme avant d'y etre.
+    const DWORD flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED
                       | (have_attrs ? EXTENDED_STARTUPINFO_PRESENT : 0);
     const BOOL ok = CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr,
                                    logf && have_attrs ? TRUE : FALSE, flags,
@@ -420,6 +444,14 @@ bool LuxLink::start_server(const std::string& python, const std::string& script,
         if (logf) CloseHandle(logf);
         return false;
     }
+    if (HANDLE job = server_job()) {
+        if (!AssignProcessToJobObject(job, pi.hProcess)) {
+            push_message(last_error_text("AssignProcessToJobObject (le serveur survivrait a un plantage de Clarisse)"));
+        }
+    } else {
+        push_message("Job Object indisponible : le serveur survivrait a un plantage de Clarisse");
+    }
+    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     m_process = pi.hProcess;
     m_pid = pi.dwProcessId;
@@ -469,17 +501,20 @@ void LuxLink::stop_server()
     m_status.connected = false;
 }
 
-void LuxLink::send(const std::string& header, const std::vector<char>& payload)
+void LuxLink::send(const std::string& header, std::vector<char> payload)
 {
-    std::vector<char> frame;
-    frame.reserve(8 + header.size() + payload.size());
-    put_u32(frame, (uint32_t)header.size());
-    put_u32(frame, (uint32_t)payload.size());
-    frame.insert(frame.end(), header.begin(), header.end());
-    frame.insert(frame.end(), payload.begin(), payload.end());
+    // En-tete et charge en deux morceaux de la file, envoyes l'un apres
+    // l'autre : la charge (des dizaines de Mo pour un gros maillage) est
+    // DEPLACEE jusqu'a la socket, jamais recopiee.
+    std::vector<char> head;
+    head.reserve(8 + header.size());
+    put_u32(head, (uint32_t)header.size());
+    put_u32(head, (uint32_t)payload.size());
+    head.insert(head.end(), header.begin(), header.end());
     {
         std::lock_guard<std::mutex> lock(m_mutex);
-        m_outbox.push_back(std::move(frame));
+        m_outbox.push_back(std::move(head));
+        if (!payload.empty()) m_outbox.push_back(std::move(payload));
     }
     m_cv.notify_all();
 }
@@ -614,12 +649,18 @@ void LuxLink::io_loop()
             const int r = recv(s, buf, sizeof(buf), 0);
             if (r <= 0) { failure = "le serveur a ferme la connexion"; break; }
             inbuf.append(buf, (size_t)r);
+            bool bad_frame = false;
             while (inbuf.size() >= 8) {
                 const uint32_t hl = get_u32(inbuf.data()), pl = get_u32(inbuf.data() + 4);
+                // Le serveur n'envoie que de petits en-tetes JSON sans charge :
+                // une taille aberrante = flux corrompu, on coupe (et le layer
+                // relance) plutot que d'accumuler sans fin.
+                if (hl > (16u << 20) || pl > (16u << 20)) { bad_frame = true; break; }
                 if (inbuf.size() < 8ull + hl + pl) break;
                 handle_incoming(inbuf.substr(8, hl));
                 inbuf.erase(0, 8ull + hl + pl);
             }
+            if (bad_frame) { failure = "trame invalide recue du serveur (flux corrompu)"; break; }
         } else if (ready < 0) {
             failure = "select a echoue";
             break;

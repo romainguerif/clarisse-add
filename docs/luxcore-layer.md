@@ -37,7 +37,9 @@ Clarisse ouvert : `native/tests/luxcore_layer_make_scene.py`.
 
 ```
 python build.py luxcore_layer           # -> native/build/luxcore_layer.dll
-python tests/luxcore_layer_run.py       # banc, faux serveur : 25 verdicts
+python tests/luxcore_layer_run.py          # banc, faux serveur : 26 verdicts
+python tests/luxcore_layer_run.py --faults # pannes et orphelins : 20 verdicts (§8)
+python tests/luxcore_layer_run.py --perf   # scène d'1 M de triangles (§9)
 python tests/luxcore_layer_run.py --real  # vrai serveur luxcore/server/lux_server.py
 ```
 
@@ -269,16 +271,10 @@ disparaît).
 
 ## 6. Risques et écarts
 
-- **Calibrage des intensités non vérifié** : le client envoie
-  `intensity × 2^exposure` tel quel comme gain LuxCore. Or Clarisse exprime la
-  lampe sphère en **nits** (luminance, `intensity_unit` = Nit) sur une sphère
-  de `radius` (5 mm par défaut) : physiquement, l'intensité équivalente serait
-  L·π·r², soit 10⁴ fois moins que ce qui est envoyé. Et le sol éclairé par le
-  soleil seul à intensité 1 vaut 0,0107 (mesuré), là où un sol lambertien sous
-  un éclairement de 1 incliné de 45° donnerait 0,04 à 0,11 selon l'albédo du
-  gris par défaut : 4 à 10 fois trop sombre. Les **rapports** entre lumières et la géométrie sont
-  justes ; les **niveaux absolus** demandent un rendu de référence Clarisse
-  (Layer 3D dans cnode) de la même scène pour se caler. Suite proposée.
+- **Calibrage des lumières** : mesuré contre le moteur de Clarisse, §7 ; la
+  conversion est faite au serveur (contrat v2.1). Le spot Clarisse décroît en
+  cosinus hors de l'axe (c'est une lumière plane), le spot LuxCore est uniforme
+  dans son cône : jusqu'à ~13 % d'écart au bord d'un cône de 60°.
 - **`cone_angle`** du spot : la doc de référence le décrit comme « the field
   angle of the outgoing beam » (`LightPhysicalSpot.html`), c'est-à-dire
   l'angle **total** du faisceau. Le client envoie donc `cone_deg =
@@ -297,3 +293,142 @@ disparaît).
   construction des géométries par Clarisse) ; les mises à jour < 1 ms.
 - Un serveur qui meurt n'est pas relancé tout seul : changer
   `server_python` le relance.
+
+---
+
+## 7. Calibrage des lumières contre le moteur de Clarisse
+
+`luxcore_layer_calib.py` (2e passe de `luxcore_layer_run.py --real`) rend la
+**même scène** deux fois dans cnode : moteur de Clarisse (Layer3d +
+`RendererRaytracer`, 64 échantillons, matériau `MaterialPhysicalDiffuse` 0,5
+en `override_material`, c'est-à-dire le gris par défaut du serveur, kd 0,5)
+et LuxCore (LayerLux). Une lumière à la fois, intensity 1, exposure 0,
+320×180. Régions : bande de sol en bas (`320x14+0+164`) et haut de la sphère
+(`14x8+153+64`), vérifiées sur l'image.
+
+### Mesures brutes (sans conversion), rapport Clarisse / LuxCore
+
+| Lumière Clarisse | → LuxCore | sol | sphère | facteur retenu |
+|---|---|---|---|---|
+| `LightPhysicalEnvironment` (sans texture) | `constantinfinite` | 1,000 | 0,987 | **1,0** |
+| `LightPhysicalPlane` | maillage émetteur | 0,989 | 0,930 | **1,0** |
+| `LightPhysicalSphere` (rayon 0,005 et 0,5) | `point` | 3,135 | 3,10 | **3,12** (≈ π) |
+| `LightPhysicalDistant` | `distant` | 10,55 | 10,35 | **10,45** |
+| `LightPhysicalSpot` (cônes 120° et 60°, rayons 0,1 et 0,5) | `spot` | 0,873 au centre du faisceau | — | **0,87** |
+
+Faits mesurés au passage :
+- côté Clarisse, `intensity` du distant = **éclairement** : sol =
+  0,5/π × 1 × cos 30° = 0,138, mesuré 0,1379 ;
+- l'intensité de la sphère et du spot Clarisse **ne dépend pas du rayon** ;
+- environnement : même niveau des deux côtés, mais LuxCore le montre en fond
+  (ciel blanc à intensité 1), Clarisse non (fond noir) ;
+- facteurs envoyés à la session serveur, qui les applique (conversion au
+  serveur, contrat v2.1). Le banc `--real` vérifie ensuite moins de 20 %
+  d'écart par lumière et par région.
+
+### Transformation de vue : pas de double gamma
+
+Le canal d'image est **linéaire de bout en bout** : serveur en
+`TONEMAP_LINEAR` échelle 1 (`lux_server.py`), copie brute des float32 par le
+layer, et le canvas du layer entre dans le même pipeline d'image que celui
+d'un Layer 3D. Preuve chiffrée : environnement de 1 sur un gris 0,5 → sol à
+**0,4990 côté Clarisse, 0,4988 côté LuxCore** dans les EXR écrits en
+`ROLE_SCENE_LINEAR`. L'Image View applique donc la même LUT d'affichage aux
+deux : aucun gamma n'est ajouté ni par le serveur ni par le layer.
+
+### Cadrage
+
+La comparaison a révélé un défaut de cadrage côté serveur : LuxCore applique
+`fieldofview` au **plus grand côté** de l'image, le serveur supposait le plus
+petit (image ×1,77 trop serrée). Signalé avec mesures (bord du sol à ±5 m :
+x = 68…251 attendu et rendu par Clarisse), corrigé par la session serveur.
+Le client continue d'envoyer le fov horizontal.
+
+### Résultat avec les facteurs appliqués au serveur (`--real`, 2026-12-02)
+
+Rapport LuxCore / Clarisse, sol / sphère : env 1,000 / 1,013 · distant
+0,990 / 1,010 · point 0,995 / 1,007 (rayons 0,005 et 0,5) · spot 1,063 /
+1,085. **Tous à moins de 9 %.** L'area était à 4,04 (A = 4 m²) et 16,1
+(A = 16 m²) : le serveur multipliait par l'aire au lieu de diviser, signalé.
+Fond : Clarisse ne montre pas ses lumières à la caméra (`unseen_by_camera` =
+yes par défaut) ; le client envoie désormais `light.camera_visible`, au
+serveur de cacher l'environnement.
+
+Planches regardées : `native/build/luxcore_layer_out/calib/planche_clarisse_luxcore.png`
+(gauche Clarisse, droite LuxCore, une ligne par lumière).
+
+---
+
+## 8. Robustesse (production ready, critères 1, 2, 7)
+
+### Ce que fait le layer
+
+- **Job Object** (`lux_link.cpp`, `server_job`) : le serveur est lancé
+  suspendu, rangé dans un Job Object `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`
+  propre au processus Clarisse, puis relâché. Quand `clarisse.exe` (ou
+  `cnode.exe`) se termine, de quelque façon que ce soit, Windows tue le
+  serveur : **aucun orphelin**.
+- **Relance automatique** : si le processus meurt ou que le lien tombe, le
+  minuteur resalit l'image (au plus 1 fois/s) et `get_image` relance le
+  serveur, avec un export complet. Au plus **3 relances par fenêtre de
+  60 s** ; au-delà, abandon avec un message. Tout réglage touché par
+  l'utilisateur (`render_mode`, `caustics`, `halt_spp`, `server_python`)
+  réautorise.
+- **Message dans l'image** (`lux_font.h`, police 5×7) : tant qu'il n'y a pas
+  d'image LuxCore — démarrage, relance, échec, abandon, interpréteur
+  introuvable, aucune caméra active — l'image affiche l'état en clair sur fond
+  sombre, avec le chemin du journal. Même texte dans `server_state` et le Log.
+- **Données du serveur assainies** : NaN et infinis remplacés par 0 à la
+  copie ; une trame annoncée à plus de 16 Mo coupe le lien (flux corrompu) →
+  relance.
+
+### Banc de pannes — `luxcore_layer_run.py --faults` : **20 verdicts, 0 échec**
+
+Faux serveur à modes de panne (`CLARISSE_LUX_FAKE_FAULT`, lu à chaque
+démarrage). Images classées automatiquement (`faults/*.png`, regardées).
+
+| Panne provoquée | Résultat |
+|---|---|
+| serveur tué par `taskkill /F` en plein rendu | relancé (nouveau PID), image revenue, « relances : 1 » |
+| serveur qui meurt à chaque démarrage (python cassé, port pris) | 3 relances puis abandon, plus aucune tentative ; message dans l'image |
+| l'utilisateur touche un réglage | relance, rendu repris |
+| interpréteur introuvable | « lancement du serveur impossible : interpréteur introuvable : … » dans l'image et le Log ; rendu repris quand on le remet |
+| serveur qui publie NaN / ±infini | image à 0, aucune valeur non finie |
+| trame de taille absurde | lien coupé, relance, rendu repris |
+| aucune caméra active | message dans l'image, pas de plantage |
+| scène vidée (géométrie et lumière supprimées) | `delete` envoyés, rendu continue |
+| layer détruit | serveur terminé |
+| **cnode tué brutalement** (`taskkill /F`, comme un plantage de Clarisse) | **serveur terminé avec lui** (Job Object) |
+
+---
+
+## 9. Scène lourde (production ready, critère 4) — `luxcore_layer_run.py --perf`
+
+Grille de 708 × 708 spans = **1 002 528 triangles**, 502 681 sommets avec UV,
+faux serveur (temps côté Clarisse, fil d'évaluation) :
+
+| Opération | Avant optimisation | Après |
+|---|---|---|
+| export complet (construction de la géométrie par Clarisse comprise) | 610 ms | **272 ms** |
+| déplacement d'un objet (`xform` seul) | 0,2 ms | 0,2 ms |
+| changement de géométrie (relecture + envoi) | 588 ms | **219 ms** |
+| lumière modifiée | 390 ms | **64 ms** |
+
+Optimisations : la soudure des sommets passe par un chemin direct quand chaque
+point n'a qu'une UV et une normale (sinon table de hachage) ; positions lues
+d'un bloc (`get_positions`) ; empreinte par mots de 64 bits ; la charge est
+**déplacée** jusqu'à la socket, jamais recopiée ; salissures par catégorie
+(géométries / lumières / caméra). Le groupe `__geometries__` par défaut
+contient aussi les lumières : toucher une lumière salit encore la géométrie
+(0x7ff), d'où les 64 ms restants (empreinte d'1 M de triangles).
+
+**Mémoire** : +283 Mo de mémoire privée **engagée mais non touchée**
+(ensemble de travail +16 Mo), rendue à la destruction du layer, **fixe**
+(même valeur à 160×90 et 1280×720, avec ou sans serveur, avec une grille de
+10 spans ou d'1 M de triangles). La sonde `LayerProbe` fait exactement pareil
+(+293 Mo), le Layer 3D non (+11 Mo) : c'est Clarisse qui réserve ce bloc pour
+un layer qui rend son propre canvas. Piste pour l'éviter : écrire dans le
+canvas de la pyramide (`get_pyramid_source_image`, déjà utilisé par la voie 0
+de la sonde) au lieu de rendre un canvas à nous. Non fait.
+
+Instances (critère 4) : pas encore — bloc « géométries » du v2.

@@ -52,8 +52,10 @@
 #include <luxcore_layer.cma>
 
 #include "lux_link.h"
+#include "lux_font.h"
 
 #include <atomic>
+#include <deque>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -159,9 +161,20 @@ struct Arrays {
     std::string json() const { return "[" + desc + "]"; }
 };
 
+// Empreinte d'une charge : par mots de 64 bits (8 fois moins de tours que
+// FNV-1a octet par octet ; un maillage d'1 M de triangles fait ~20 Mo).
 static uint64_t fnv1a(const std::vector<char>& data, uint64_t h = 1469598103934665603ull)
 {
-    for (char c : data) { h ^= (unsigned char)c; h *= 1099511628211ull; }
+    const size_t words = data.size() / 8;
+    const char *p = data.data();
+    for (size_t i = 0; i < words; ++i) {
+        uint64_t w;
+        memcpy(&w, p + i * 8, 8);
+        h ^= w;
+        h *= 1099511628211ull;
+        h ^= h >> 29;
+    }
+    for (size_t i = words * 8; i < data.size(); ++i) { h ^= (unsigned char)p[i]; h *= 1099511628211ull; }
     return h;
 }
 
@@ -256,15 +269,54 @@ static bool read_polymesh(const PolyMesh& mesh, MeshData& md)
         md.note += ", pas de normales";
     }
 
-    const bool split = !uv_corner.empty() || !n_corner.empty();
+    // Chemin rapide : si chaque point n'a qu'UNE valeur d'UV et UNE normale
+    // (cas d'une grille, d'un maillage sans couture), les attributs se
+    // rangent par point sans dedoubler aucun sommet ni passer par une table
+    // de hachage. Mesure : c'est l'essentiel du temps d'export d'1 M de
+    // triangles (docs/luxcore-layer.md §8).
+    const uint32_t NONE = 0xFFFFFFFFu;
+    bool split = !uv_corner.empty() || !n_corner.empty();
+    std::vector<uint32_t> uv_of, n_of;
+    if (split) {
+        bool consistent = true;
+        if (!uv_corner.empty()) uv_of.assign(npts, NONE);
+        if (!n_corner.empty()) n_of.assign(npts, NONE);
+        for (unsigned c = 0; c < ncorner && consistent; ++c) {
+            const uint32_t p = vidx[c];
+            if (p >= npts) { consistent = false; break; }
+            if (!uv_corner.empty()) {
+                if (uv_of[p] == NONE) uv_of[p] = uv_corner[c];
+                else if (uv_of[p] != uv_corner[c] && !(uv_values[uv_of[p]] == uv_values[uv_corner[c]])) consistent = false;
+            }
+            if (!n_corner.empty()) {
+                if (n_of[p] == NONE) n_of[p] = n_corner[c];
+                else if (n_of[p] != n_corner[c] && !(n_values[n_of[p]] == n_values[n_corner[c]])) consistent = false;
+            }
+        }
+        split = !consistent;
+    }
     std::vector<uint32_t> corner_vertex(ncorner);
     if (!split) {
+        static_assert(sizeof(GMathVec3f) == 3 * sizeof(float), "GMathVec3f doit faire 3 flottants");
         md.points.resize((size_t)npts * 3);
-        for (unsigned i = 0; i < npts; ++i) {
-            const GMathVec3f p = cloud->get_position(i);
-            md.points[i * 3] = p[0]; md.points[i * 3 + 1] = p[1]; md.points[i * 3 + 2] = p[2];
-        }
+        cloud->get_positions(reinterpret_cast<GMathVec3f *>(md.points.data()));   // geometry_point_cloud.h:304
         for (unsigned c = 0; c < ncorner; ++c) corner_vertex[c] = vidx[c];
+        if (!uv_of.empty()) {
+            md.uvs.resize((size_t)npts * 2);
+            for (unsigned i = 0; i < npts; ++i) {
+                if (uv_of[i] == NONE) { md.uvs[i * 2] = md.uvs[i * 2 + 1] = 0.f; continue; }
+                const GMathVec3f& t = uv_values[uv_of[i]];
+                md.uvs[i * 2] = t[0]; md.uvs[i * 2 + 1] = t[1];
+            }
+        }
+        if (!n_of.empty()) {
+            md.normals.resize((size_t)npts * 3);
+            for (unsigned i = 0; i < npts; ++i) {
+                if (n_of[i] == NONE) { md.normals[i * 3] = md.normals[i * 3 + 2] = 0.f; md.normals[i * 3 + 1] = 1.f; continue; }
+                const GMathVec3f& v = n_values[n_of[i]];
+                md.normals[i * 3] = v[0]; md.normals[i * 3 + 1] = v[1]; md.normals[i * 3 + 2] = v[2];
+            }
+        }
     } else {
         std::unordered_map<CornerKey, uint32_t, CornerHash> seen;
         seen.reserve(ncorner);
@@ -328,6 +380,17 @@ public:
     std::mutex m_sync_mutex;              // tout ce qui suit jusqu'aux canvas
     bool m_started = false;               // serveur lance (avec ce python-la)
     bool m_start_failed = false;          // ne pas relancer en boucle
+    // Relance automatique (production ready, critere 2) : au plus
+    // MAX_RESTARTS morts du serveur par fenetre de 60 s, puis abandon avec un
+    // message ; tout changement de reglage du layer reautorise.
+    static const int MAX_RESTARTS = 3;
+    std::deque<std::chrono::steady_clock::time_point> m_deaths;
+    unsigned m_restarts = 0;
+    // Pourquoi il n'y a pas d'image (lu par le minuteur et get_image).
+    std::mutex m_reason_mutex;
+    std::string m_fail_reason;
+    void set_reason(const std::string& r) { std::lock_guard<std::mutex> l(m_reason_mutex); m_fail_reason = r; }
+    std::string reason() { std::lock_guard<std::mutex> l(m_reason_mutex); return m_fail_reason; }
     std::string m_started_python;
     bool m_exported = false;              // export complet fait sur ce serveur
     std::map<std::string, Matrix16> m_mesh_matrix;
@@ -339,9 +402,13 @@ public:
 
     // Salissure accumulee depuis la derniere synchronisation (fil principal
     // -> fil d'evaluation).
-    std::atomic<int> m_pending_dirt{0};
+    std::atomic<int> m_pending_dirt{0};   // __geometries__
+    std::atomic<int> m_light_dirt{0};     // __lights__
+    std::atomic<int> m_camera_dirt{0};    // active_camera
+    bool any_dirt() const { return m_pending_dirt.load() || m_light_dirt.load() || m_camera_dirt.load(); }
     std::atomic<bool> m_settings_dirty{true};
     std::atomic<bool> m_armed{false};
+    std::atomic<bool> m_no_camera{false};
 
     std::mutex m_canvas_mutex;
     ImageCanvas *m_canvases[ModuleImageQuality::QUALITY_COUNT] = {};
@@ -371,10 +438,11 @@ public:
         return a ? str(a->get_string()) : std::string();
     }
 
-    void send(const std::string& header, const std::vector<char>& payload, const std::string& what) {
-        m_link.send(header, payload);
+    void send(const std::string& header, std::vector<char> payload, const std::string& what) {
+        const size_t bytes = payload.size();
+        m_link.send(header, std::move(payload));
         if (attr_bool("log_messages", false)) {
-            LLOG(m_name << " : -> " << what << " (" << header.size() << " + " << payload.size() << " octets)");
+            LLOG(m_name << " : -> " << what << " (" << header.size() << " + " << bytes << " octets)");
         }
     }
 
@@ -399,11 +467,15 @@ public:
         // attente. Mesure le 2026-12-02 (banc --real) : xform parti 4 s apres
         // le deplacement, juste avant l'arret du serveur. Au plus toutes les
         // 200 ms tant qu'une edition attend.
+        // Troisieme raison : le serveur est mort -- resalir (au plus 1 fois par
+        // seconde) pour que get_image le relance et que l'image montre l'etat.
         const unsigned long long frame = self->m_link.peek_frame();
         const auto now0 = std::chrono::steady_clock::now();
-        const bool edit_waiting = self->m_armed
-            && (self->m_pending_dirt.load() != 0 || self->m_settings_dirty.load())
-            && now0 - self->m_nudge_time > std::chrono::milliseconds(200);
+        const bool broken = self->m_armed && self->m_link.broken()
+            && now0 - self->m_nudge_time > std::chrono::seconds(1);
+        const bool edit_waiting = broken || (self->m_armed
+            && (self->any_dirt() || self->m_settings_dirty.load())
+            && now0 - self->m_nudge_time > std::chrono::milliseconds(200));
         if (edit_waiting || (frame != 0 && frame != self->m_shown_frame)) {
             if (edit_waiting) self->m_nudge_time = now0;
             self->m_shown_frame = frame;
@@ -433,16 +505,33 @@ public:
     }
 
     std::string state_text() {
-        if (!m_link.server_started()) return m_start_failed ? "echec du lancement (voir le log)" : "arrete";
+        if (!m_link.server_started()) {
+            const std::string r = reason();
+            return r.empty() ? std::string("arrete") : r;
+        }
         const LuxStatus s = m_link.status();
-        char b[256];
+        char b[512];
         if (!s.process_alive) { snprintf(b, sizeof(b), "serveur termine : %s", s.failure.c_str()); return b; }
-        if (!s.connected) return s.failure.empty() ? "demarrage du serveur..." : "lien coupe : " + s.failure;
+        if (!s.connected) return s.failure.empty() ? reason() : "lien coupe : " + s.failure;
         if (!s.hello_ok) return "connecte, en attente de hello_ok";
-        snprintf(b, sizeof(b), "%s, %llu spp, %.1f Ms/s, %.1f s, image %llu%s%s",
+        snprintf(b, sizeof(b), "%s, %llu spp, %.1f Ms/s, %.1f s, image %llu%s%s%s",
                  s.state.empty() ? "pret" : s.state.c_str(), s.spp, s.samples_per_sec / 1e6, s.elapsed,
-                 s.frame, s.last_error.empty() ? "" : " -- derniere erreur : ", s.last_error.c_str());
+                 s.frame, m_restarts ? (", relances : " + std::to_string(m_restarts)).c_str() : "",
+                 s.last_error.empty() ? "" : " -- derniere erreur : ", s.last_error.c_str());
         return b;
+    }
+
+    // Ce que l'image montre tant qu'il n'y a pas d'image LuxCore.
+    std::vector<std::string> message_lines() {
+        std::vector<std::string> lines;
+        lines.push_back("LuxCore (LayerLux)");
+        lines.push_back("");
+        lines.push_back(state_text());
+        const LuxStatus s = m_link.status();
+        if (!s.last_error.empty()) lines.push_back("Derniere erreur du serveur : " + s.last_error);
+        lines.push_back("");
+        lines.push_back("Journal : " + appdata_file("luxcore_layer.log"));
+        return lines;
     }
 
 protected:
@@ -465,17 +554,24 @@ protected:
             return;
         }
         if (dirtiness != OfAttr::DIRTINESS_NONE) {
-            if (name == "__geometries__" || name == "__lights__" || name == "active_camera") {
+            // Trois categories, pour ne relire que ce qui a pu changer : une
+            // lumiere touchee ne doit pas faire relire 1 M de triangles.
+            if (name == "__geometries__") {
                 m_pending_dirt |= dirtiness;
-            } else if (name == "geometries" || name == "lights") {
+            } else if (name == "geometries") {
                 // Le groupe lui-meme change : la liste des objets peut changer.
                 m_pending_dirt |= OfAttr::DIRTINESS_GEOMETRY;
+            } else if (name == "__lights__" || name == "lights") {
+                m_light_dirt |= (dirtiness | OfAttr::DIRTINESS_SHADING_LIGHT);
+            } else if (name == "active_camera") {
+                m_camera_dirt |= dirtiness;
             } else if (name == "render_mode" || name == "caustics" || name == "halt_spp" || name == "server_python") {
                 m_settings_dirty = true;
-                if (name == "server_python") {
-                    std::lock_guard<std::mutex> lock(m_sync_mutex);
-                    m_start_failed = false;
-                }
+                // Un reglage touche par l'utilisateur reautorise le lancement
+                // apres un echec ou un abandon.
+                std::lock_guard<std::mutex> lock(m_sync_mutex);
+                m_start_failed = false;
+                m_deaths.clear();
             }
             // ModuleLayer ne salit pas sa source pour ce qu'il ne connait pas
             // (sonde, piege 2) : on le fait nous-memes.
@@ -492,6 +588,32 @@ public:
     bool ensure_server(int w, int h) {
         const std::string python = attr_string("server_python");
         const bool python_changed = m_started && python != m_started_python;
+        const bool dead = m_started && m_link.broken();
+        if (dead) {
+            // Le serveur est mort (tue, plante, GPU perdu) ou le lien est
+            // tombe : relance automatique, bornee.
+            const LuxStatus s = m_link.status();
+            const std::string why = s.failure.empty() ? std::string("processus termine") : s.failure;
+            const auto now = std::chrono::steady_clock::now();
+            m_deaths.push_back(now);
+            while (!m_deaths.empty() && now - m_deaths.front() > std::chrono::seconds(60)) m_deaths.pop_front();
+            m_link.stop_server();
+            m_started = false;
+            m_exported = false;
+            if ((int)m_deaths.size() > MAX_RESTARTS) {
+                set_reason("serveur mort " + std::to_string(m_deaths.size()) + " fois en 60 s (" + why
+                           + ") : abandon. Changer un reglage du layer pour relancer ; sortie du serveur : "
+                           + appdata_file("luxcore_server.log"));
+                LWARN(m_name << " : " << reason());
+                m_start_failed = true;
+                return false;
+            }
+            ++m_restarts;
+            LWARN(m_name << " : serveur mort (" << why << "), relance automatique "
+                         << m_deaths.size() << "/" << MAX_RESTARTS);
+            set_reason("serveur mort (" + why + "), relance " + std::to_string(m_deaths.size()) + "/"
+                       + std::to_string(MAX_RESTARTS) + "...");
+        }
         if (m_started && !python_changed) {
             if (w != m_link.shm_width() || h != m_link.shm_height()) {
                 // Contrat §3 : changement de resolution -> nouveau mapping sous
@@ -513,17 +635,21 @@ public:
 
         std::string err;
         if (!m_link.create_shm(w, h, err)) {
-            LWARN(m_name << " : memoire partagee : " << err);
+            set_reason("memoire partagee impossible : " + err);
+            LWARN(m_name << " : " << reason());
             m_start_failed = true;
             return false;
         }
         const std::string script = server_script();
         const std::string log_path = appdata_file("luxcore_server.log");
         if (!m_link.start_server(python, script, log_path, err)) {
-            LWARN(m_name << " : lancement du serveur impossible : " << err);
+            set_reason("lancement du serveur impossible : " + err
+                       + ". Verifier l'attribut Server Python du layer.");
+            LWARN(m_name << " : " << reason());
             m_start_failed = true;
             return false;
         }
+        if (!dead) set_reason("demarrage du serveur LuxCore...");
         m_started = true;
         m_start_failed = false;
         m_started_python = python;
@@ -584,8 +710,14 @@ public:
         const bool geometry_maybe_changed = full || (dirt & ~OfAttr::DIRTINESS_MOTION) != 0;
 
         // --- geometries ----------------------------------------------------
+        // Seulement si __geometries__ a ete sali (ou export complet). Les
+        // lumieres et la camera, elles, sont toujours recomparees : quelques
+        // octets chacune.
         std::map<std::string, bool> present;
-        if (ModuleGroup *group = group_of(layer, "__geometries__")) {
+        const bool geometry_dirty = full || dirt != 0;
+        if (!geometry_dirty) {
+            for (auto& kv : m_mesh_sig) present[kv.first] = true;
+        } else if (ModuleGroup *group = group_of(layer, "__geometries__")) {
             CoreArray<OfObject *> objects;
             group->get_objects(objects);              // module_group.h:84
             for (unsigned i = 0; i < objects.get_count(); ++i) {
@@ -692,7 +824,12 @@ public:
         const OfAttr *a = get_object()->get_attribute("active_camera");
         OfObject *cam = a ? a->get_object() : 0;
         ModuleSceneItem *item = cam ? cam->get_module<ModuleSceneItem>() : 0;
-        if (!item) { warn_once("nocam", "aucune camera active : rien ne sera rendu"); return; }
+        m_no_camera = (item == 0);
+        if (!item) {
+            warn_once("nocam", "aucune camera active : rien ne sera rendu (attribut Active Camera du layer)");
+            return;
+        }
+        m_warned.erase("nocam");
         const double w = (double)get_width(), h = (double)get_height();
         const double aspect = (h > 0.0) ? w / h : 1.0;
         double hfov = 0.0;
@@ -783,7 +920,13 @@ public:
         header = "{\"op\":\"light\",\"id\":" + json_escape(id) + ",\"kind\":" + json_escape(kind)
                + ",\"matrix\":" + json_matrix(to16(item->get_global_matrix()))
                + ",\"color\":[" + json_number(r) + "," + json_number(g) + "," + json_number(b) + "]"
-               + ",\"intensity\":" + json_number(intensity) + extra + "}";
+               + ",\"intensity\":" + json_number(intensity)
+               // unseen_by_camera vaut `yes` par defaut sur toutes les lumieres
+               // physiques (LightPhysical.html) : Clarisse ne les montre pas a la
+               // camera -- un environnement ne fait pas le fond.
+               + ",\"camera_visible\":" + (obj->get_attribute("unseen_by_camera")
+                                           && obj->get_attribute("unseen_by_camera")->get_bool() ? "false" : "true")
+               + extra + "}";
         payload = std::move(arr.payload);
         return true;
     }
@@ -798,21 +941,22 @@ public:
     // Tout ce qu'il faut envoyer avant de rendre l'image. Fil d'evaluation.
     void update_server(int w, int h) {
         std::lock_guard<std::mutex> lock(m_sync_mutex);
-        if (!ensure_server(w, h)) { m_settings_dirty = false; m_pending_dirt = 0; return; }
+        if (!ensure_server(w, h)) { m_settings_dirty = false; m_pending_dirt = 0; m_light_dirt = 0; m_camera_dirt = 0; return; }
         const bool full = !m_exported;
         if (full) {
             m_mesh_sig.clear(); m_mesh_matrix.clear(); m_light_sig.clear();
             m_camera_sig.clear(); m_render_sig.clear();
         }
         const int dirt = m_pending_dirt.exchange(0);
+        const int light_dirt = m_light_dirt.exchange(0), camera_dirt = m_camera_dirt.exchange(0);
         Edits ed;
-        if (full || dirt != 0) {
+        if (full || dirt != 0 || light_dirt != 0 || camera_dirt != 0) {
             const auto t0 = std::chrono::steady_clock::now();
             sync_scene(full, dirt, ed);
             const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
             if (full || !ed.msgs.empty()) {
                 char hex[32];
-                snprintf(hex, sizeof(hex), "0x%x", dirt);
+                snprintf(hex, sizeof(hex), "0x%x/0x%x/0x%x", dirt, light_dirt, camera_dirt);
                 LLOG(m_name << " : " << (full ? "export complet" : "mise a jour") << " (salissure " << hex << ") : "
                          << ed.msgs.size() << " message(s) en " << ms << " ms");
             }
@@ -821,7 +965,7 @@ public:
             send("{\"op\":\"begin\"}", std::vector<char>(), "begin");
             for (size_t i = 0; i < ed.msgs.size(); ++i) {
                 if (full || attr_bool("log_messages", false)) LLOG(m_name << " :   " << ed.what[i]);
-                send(ed.msgs[i].first, ed.msgs[i].second, ed.what[i]);
+                send(ed.msgs[i].first, std::move(ed.msgs[i].second), ed.what[i]);
             }
             send("{\"op\":\"end\"}", std::vector<char>(), "end");
         }
@@ -910,7 +1054,19 @@ IX_MODULE_CLBK::get_image(OfObject& object, const ModuleImageQuality::Level& qua
     std::vector<float> buffer;
     unsigned long long frame = 0;
     unsigned spp = 0, flags = 0;
-    m->m_link.read_image(buffer, window[2], window[3], FLIP_ROWS, frame, spp, flags);
+    if (m->m_no_camera) {
+        static const float bg[3] = { 0.02f, 0.02f, 0.025f }, fg[3] = { 0.85f, 0.85f, 0.85f };
+        std::vector<std::string> lines;
+        lines.push_back("LuxCore (LayerLux)");
+        lines.push_back("");
+        lines.push_back("Aucune camera active : choisir l'attribut Active Camera du layer.");
+        luxfont::draw(buffer, window[2], window[3], lines, bg, fg);
+    } else if (!m->m_link.read_image(buffer, window[2], window[3], FLIP_ROWS, frame, spp, flags)) {
+        // Pas encore d'image LuxCore (demarrage, relance, echec) : l'etat est
+        // ecrit dans l'image elle-meme -- production ready, critere 1.
+        static const float bg[3] = { 0.02f, 0.02f, 0.025f }, fg[3] = { 0.85f, 0.85f, 0.85f };
+        luxfont::draw(buffer, window[2], window[3], m->message_lines(), bg, fg);
+    }
     map->fill_from_buffer_rgba(window, buffer.data());              // image_map.h:256
     if (quality == ModuleImageQuality::QUALITY_FULL && (frame <= 1 || frame % 50 == 0)) {
         LLOG(m->m_name << " : get_image " << w << "x" << h << ", image " << frame

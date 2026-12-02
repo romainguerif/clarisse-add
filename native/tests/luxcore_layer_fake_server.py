@@ -30,6 +30,19 @@ import threading
 import time
 
 LOG = os.environ.get("CLARISSE_LUX_FAKE_LOG", "")
+# Pannes simulees pour le banc luxcore_layer_faults.py (lu au demarrage) :
+#   exit_on_start  meurt aussitot (code 3) : python casse, port pris...
+#   nan            publie une image pleine de NaN et d'infinis
+#   garbage        apres hello_ok, envoie une trame de taille absurde
+#   garbage_once:<fichier>  idem, mais seulement pour le premier serveur lance
+#                  (le fichier marqueur est cree a ce moment-la)
+FAULT = os.environ.get("CLARISSE_LUX_FAKE_FAULT", "")
+GARBAGE = FAULT == "garbage"
+if FAULT.startswith("garbage_once:"):
+    _marker = FAULT.split(":", 1)[1]
+    if not os.path.exists(_marker):
+        open(_marker, "w").close()
+        GARBAGE = True
 BACKGROUND = (0.25, 0.5, 0.75, 1.0)
 TOP = (1.0, 0.0, 0.0, 1.0)
 HEADER = 64
@@ -199,6 +212,9 @@ class Fake(object):
                  "hello_size": [w, h], "ok": magic == b"LUXSHM01" and (sw, sh, ch) == (w, h, 4)})
 
     def image_bytes(self):
+        if FAULT == "nan":
+            row = array.array("f", [float("nan"), float("inf"), -float("inf"), 1.0] * self.w).tobytes()
+            return row * self.h
         top_rows = max(1, self.h // 4)
         top = array.array("f", TOP * self.w).tobytes()
         bg = array.array("f", BACKGROUND * self.w).tobytes()
@@ -273,7 +289,7 @@ class Fake(object):
                 entry = {"event": "msg", "op": head.get("op"), "ok": not errs, "errors": errs,
                          "payload": len(payload)}
                 for k in ("id", "kind", "mode", "caustics", "halt_spp", "width", "height", "shm", "fov_deg",
-                          "intensity", "color", "cone_deg", "size", "file", "material"):
+                          "intensity", "color", "cone_deg", "size", "file", "material", "camera_visible"):
                     if k in head:
                         entry[k] = head[k]
                 if head.get("op") in ("mesh", "xform", "camera", "light"):
@@ -288,6 +304,10 @@ class Fake(object):
                     self.send({"op": "hello_ok", "version": 1, "devices": [{"name": "faux", "type": "cpu"}],
                                "luxcore": "faux-serveur"})
                     self.send({"op": "log", "level": "info", "msg": "faux serveur pret"})
+                    if GARBAGE:
+                        journal({"event": "fault", "fault": "garbage"})
+                        with send_lock:
+                            self.conn.sendall(struct.pack("<II", 0x7FFFFFFF, 0x7FFFFFFF) + b"x" * 64)
                 elif op in ("render", "end"):
                     self.publish_until = time.time() + 1.2
                 elif op == "quit":
@@ -302,6 +322,9 @@ def main():
     ap.add_argument("--port", type=int, required=True)
     ap.add_argument("--shm", required=True)
     a = ap.parse_args()
+    if FAULT == "exit_on_start":
+        journal({"event": "fault", "fault": "exit_on_start", "pid": os.getpid()})
+        sys.exit(3)
     try:
         Fake(a.port, a.shm).serve()
     except Exception as e:  # le banc doit voir l'erreur
