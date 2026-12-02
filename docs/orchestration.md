@@ -95,3 +95,19 @@ ouvert sur ses propres scènes. Il reste la dernière étape.
 - Ancienne session lux-layer saturée, arrêtée ; nouvelle session
   `lux-layer-2` proposée (task_09964493), reprise par `docs/luxcore-layer.md` §13.
 - etude-render-aov : mesure des méga-scènes (`docs/megascenes-luxcore.md`).
+
+## Pause demandée par Romain (2026-12-02, après-midi)
+
+État à la pause :
+- Commité et vérifié jusqu'à 6cf504b (méga-scènes) ; matériaux M-* 37e4840.
+- **Non commité** : refonte de LayerLux (`ModuleLayer3d` + `LayerLuxSimple`) de
+  lux-layer-2 — bancs base/faults/geo/batch verts pour les deux classes, **--aov
+  en échec** (1/33 et 6/24) au dernier passage du maître. Restent pour elle :
+  constats L-* de la revue (dont L-1 critique, L-4 sécurité), double rendu
+  (méga-scènes n° 1), lecture des matrices par l'arbre (n° 3).
+- Serveur : en cours sur les blocs d'instances et le refus « scène trop grande ».
+- Étude : sonde `GroupShape` (méga-scènes n° 7).
+- Ensuite : doc utilisateur, relance de tous les bancs, essai de Romain dans
+  Clarisse ouvert.
+- Garde-fou ajouté dans `~/.claude/settings.json` : tout heredoc/stdin vers
+  Python est bloqué.
