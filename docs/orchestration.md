@@ -10,35 +10,43 @@ chaque décision.
 - 2026-12-02 : **rendu interactif dès le début**, dans l'**Image View**
   (pas le 3D View).
 - 2026-12-02 : les shaders du moteur doivent se retrouver comme nodes dans le
-  **Shader Editor** (v2, après le pont).
+  **Shader Editor**.
 - 2026-12-02 : besoin d'alpha, holdout, shadow catcher, masques d'ombre —
   vérifiés sur GPU.
+- 2026-12-02 : **« code tout, go »** — pas d'essai dans Clarisse pour
+  l'instant ; tout doit fonctionner : **système de caméras, lumières par
+  layer, Render Manager, AOV Manager**, matériaux. Contrat v2 publié (c4e6d32).
 
 ## Fichiers partagés (au maître seul)
 
 `docs/contrat-pont-luxcore.md` (le contrat), `docs/orchestration.md`,
 `native/build.py`, `install.py`, `.gitignore`, `README`.
-Demandes de changement du contrat : `docs/contract-changes.md`.
+Demandes de changement du contrat : `docs/contract-changes.md` (ajout seulement).
 
 ## Sessions
 
 | Nom | Id | Modèle | Fichiers attribués | Statut |
 |---|---|---|---|---|
-| serveur LuxCore (lux-serveur) | local_42789caa-6442-4103-b2c8-8d58ff61ddf1 | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md` | en cours (lancée 2026-12-02) |
-| layer Clarisse (lux-layer) | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | en cours (lancée 2026-12-02) |
+| lux-serveur | local_42789caa-6442-4103-b2c8-8d58ff61ddf1 | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md` | v1 commité f100c55 ; v2 en cours (calibrage au serveur, textures, caméras, groupes, final+AOV, cache) |
+| lux-layer | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | v1 commité 11b1b4c ; en cours : calibrage, puis matériaux, géométries/instances, caméras, lumières par layer, Render/AOV |
+| lux-materiaux | local_c441658c-b1e0-4a49-a231-614a43c3823f | Opus | `native/luxcore_materials/`, `native/tests/luxcore_materials_*`, `docs/luxcore-materials.md` | lancée 2026-12-02 |
+| etude-render-aov | local_3edaccee-9220-4553-b23b-4b140ffaa1b9 | Opus | `docs/clarisse-render-aov.md`, `native/tests/etude_*` | lancée 2026-12-02 (étude, pas de code de production) |
+| fix-mirror | local_44ea3b90-9e13-49a1-9670-9c3a64f459eb | Sonnet | `native/mirror/`, `native/tests/mirror_*` | lancée 2026-12-02 |
 
 Règle git pour toutes : lecture seule (status, diff, log). Le maître commite.
 Ne jamais lancer ni tuer `clarisse.exe` ; `cnode.exe` seulement, tué par PID.
 
-## En attente
+## En attente (maître)
 
-- v2 : nodes de matériaux/textures LuxCore dans le Shader Editor (générés depuis
-  le registre de LuxCore). Démarrer quand le pont v1 rend.
-- `GeometryMirror` ne compile plus depuis `54020fd`.
-- Essai de bout en bout dans Clarisse ouvert (Romain), après intégration v1.
+- Brancher `luxcore/server/prefill_cache.py` dans `install.py` quand il existe.
+- Contrat v3 quand `docs/clarisse-render-aov.md` et les demandes de
+  `contract-changes.md` arrivent.
+- Essai de bout en bout dans Clarisse ouvert par Romain — **quand il le
+  demandera**.
 
 ## Reprise
 
 Un nouveau maître lit ce fichier, puis `docs/contrat-pont-luxcore.md`,
-`docs/rendu-interactif.md`, `docs/luxcore-sonde.md`, `git log -15`, et envoie
-un message aux sessions en cours pour qu'elles lui adressent leurs rapports.
+`docs/contract-changes.md`, `docs/rendu-interactif.md`, `docs/luxcore-sonde.md`,
+`git log -15`, et envoie un message aux sessions en cours pour qu'elles lui
+adressent leurs rapports.
