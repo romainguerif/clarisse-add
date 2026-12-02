@@ -96,7 +96,7 @@ ouvert sur ses propres scènes. Il reste la dernière étape.
   `lux-layer-2` proposée (task_09964493), reprise par `docs/luxcore-layer.md` §13.
 - etude-render-aov : mesure des méga-scènes (`docs/megascenes-luxcore.md`).
 
-## Pause demandée par Romain (2026-12-02, après-midi)
+## Pause demandée par Romain (2026-12-02, après-midi) — sessions laissées finir (décision de Romain)
 
 État à la pause :
 - Commité et vérifié jusqu'à 6cf504b (méga-scènes) ; matériaux M-* 37e4840.
