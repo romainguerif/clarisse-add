@@ -12,9 +12,11 @@ reconstruits dans J:/Clarisse-SDK (voir son RECONSTRUCTION.md).
 """
 from __future__ import print_function
 
+import glob
 import os
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -141,6 +143,28 @@ def build(module):
     cl = ('cl /nologo /LD /MD /EHsc /std:c++14 /O2 /DNDEBUG '
           '/wd4267 /wd4244 %s %s /Fo:"%s\\\\" /Fe:"%s" /link /DLL %s'
           % (inc, sources, out, dll, lib))
+
+    # Une DLL chargee par un cnode ou un Clarisse en cours ne peut pas etre
+    # ecrasee (LNK1104), mais Windows permet de la RENOMMER : on l'ecarte sous
+    # un nom en .old (dans build/_old, hors du balayage) et on lie la nouvelle a sa
+    # place. Les .old liberes sont nettoyes au passage.
+    attic = os.path.join(out, "_old")
+    for old in glob.glob(os.path.join(attic, module + ".dll.*.old")):
+        try:
+            os.remove(old)
+        except OSError:
+            pass
+    if os.path.exists(dll):
+        try:
+            os.remove(dll)
+        except OSError:
+            if not os.path.isdir(attic):
+                os.makedirs(attic)
+            stale = os.path.join(attic, "%s.dll.%d.old"
+                                 % (module, int(time.time() * 1000)))
+            os.rename(dll, stale)
+            print("      %s est charge ailleurs : ecarte en %s"
+                  % (os.path.basename(dll), os.path.basename(stale)))
 
     print("[2/3] compilation et edition de liens")
     code = run('call "%s" x64 >nul && %s' % (VCVARS, cl))
