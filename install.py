@@ -4,6 +4,7 @@
     python install.py --version 5.0   # cible une version precise
     python install.py --check         # diagnostic, n'ecrit rien
     python install.py --repair-kit    # retire du shelf les entrees mortes du kit
+    python install.py --no-luxcore    # shelf seul, sans la partie LuxCore
 
 S'execute avec n'importe quel Python 3, hors de Clarisse : il n'ecrit qu'un
 fichier de configuration.  Clarisse doit etre ferme, sinon il reecrira son
@@ -14,7 +15,17 @@ Ce que fait l'installeur :
 1. genere un stub d'entree par outil dans ``clarisse_add/entry/`` ;
 2. remplace les categories ``ClarisseAdd*`` du ``shelf.cfg`` utilisateur, en
    laissant intact tout le reste du fichier ;
-3. sauvegarde l'ancien ``shelf.cfg`` a cote, horodate.
+3. sauvegarde l'ancien ``shelf.cfg`` a cote, horodate ;
+4. partie LuxCore (``luxcore/install_luxcore.py``) : Python du serveur (>= 3.10
+   avec pip), ``pyluxcore``/``numpy``/``OpenEXR``, reglage
+   ``%APPDATA%/Isotropix/Clarisse/clarisse_add_luxcore.json`` lu par LayerLux,
+   pre-remplissage du cache des noyaux GPU en arriere-plan ;
+5. construit les modules C++ manquants ou perimes (``native/build.py``).
+
+Refuse de tourner si Clarisse est ouvert (code 5). Idempotent : relancer ne
+refait que ce qui manque. Codes : 0 tout est en place, 1 Clarisse introuvable,
+2 pas de Python pour LuxCore, 3 pyluxcore non installe (hors ligne ?),
+4 module(s) C++ en echec, 5 Clarisse ouvert.
 """
 
 from __future__ import print_function
@@ -31,6 +42,7 @@ if HERE not in sys.path:
 from clarisse_add import __version__, manifest  # noqa: E402
 from clarisse_add.core import paths, shelf, startup  # noqa: E402
 from clarisse_add.presets import catalog  # noqa: E402
+from luxcore import install_luxcore  # noqa: E402
 
 
 def check():
@@ -86,6 +98,8 @@ def check():
     if missing_icons:
         print("  i %d outil(s) sans icone (le titre sera affiche a la place)"
               % len(missing_icons))
+    print("")
+    install_luxcore.check()
     return 0
 
 
@@ -189,7 +203,7 @@ def raw_input_compat(prompt):
         return ""
 
 
-def install(version, slot):
+def install(version, slot, luxcore=True, build="auto", prefill=True):
     tools = manifest.all_tools()
 
     written = shelf.write_entry_scripts(tools)
@@ -238,10 +252,25 @@ def install(version, slot):
         print("  aucun module C++ compile pour l'instant "
               "(voir native/README.md)")
 
+    code = 0
     print("")
-    print("Termine. Lancez Clarisse : les onglets '%s...' sont dans le shelf."
-          % manifest.PREFIX)
-    return 0
+    if luxcore:
+        code = install_luxcore.install(build=build, prefill=prefill)
+    else:
+        print("LuxCore : saute (--no-luxcore) ; modules C++ :")
+        failed = install_luxcore.build_native(build)
+        code = 4 if failed else 0
+    libraries = _native_libraries()
+    print("")
+    print("%d module(s) C++ seront charges au demarrage de Clarisse." % len(libraries))
+    print("")
+    if code == 0:
+        print("Termine. Lancez Clarisse : les onglets '%s...' sont dans le shelf."
+              % manifest.PREFIX)
+    else:
+        print("Termine avec des reserves (code %d, voir ci-dessus). Le shelf et ce qui "
+              "a reussi sont en place ; relancer l'installation apres correction." % code)
+    return code
 
 
 def _native_libraries():
@@ -267,10 +296,23 @@ def main(argv=None):
     parser.add_argument("--repair-kit", action="store_true",
                         help="retire du shelf les boutons dont le script "
                              "n'existe plus")
+    parser.add_argument("--no-luxcore", action="store_true",
+                        help="n'installe pas la partie LuxCore")
+    parser.add_argument("--build", choices=("auto", "plan", "skip"), default="auto",
+                        help="modules C++ : construire ce qui manque (auto), "
+                             "lister (plan) ou ne rien faire (skip)")
+    parser.add_argument("--no-prefill", action="store_true",
+                        help="ne pas pre-remplir le cache des noyaux GPU")
     args = parser.parse_args(argv)
 
     if args.check:
         return check()
+
+    # Clarisse reecrit shelf.cfg et clarisse.env en quittant : installer pendant
+    # qu'il tourne serait efface. Lecture seule de la liste des processus.
+    if install_luxcore.clarisse_running():
+        print("Clarisse est ouvert : fermez-le puis relancez l'installation.")
+        return 5
 
     applications = paths.installed_applications()
     versions = paths.installed_config_versions()
@@ -300,7 +342,8 @@ def main(argv=None):
         print("Le slot doit etre compris entre 0 et 7.")
         return 1
 
-    return install(version, args.slot)
+    return install(version, args.slot, luxcore=not args.no_luxcore, build=args.build,
+                   prefill=not args.no_prefill)
 
 
 if __name__ == "__main__":

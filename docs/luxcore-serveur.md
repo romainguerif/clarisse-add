@@ -488,3 +488,33 @@ Banc : `luxcore/tests/geo_check.py` (9 contrôles), images `out/geo_*.png`.
   passées telles quelles, `motion`, `environment_deg`, `lens_radius`) ;
   flou de bougé des objets ; `shape`, `instances`, `subdiv` ;
   `light.camera_visible` ; `write_exr`.
+
+## Installation sans commande (`install.py` + `luxcore/install_luxcore.py`)
+
+`python install.py` (n'importe quel Python 3.7+) fait, dans l'ordre :
+1. refuse si Clarisse est ouvert (code 5 ; lecture seule de la liste des
+   processus, Clarisse n'est jamais touché) ;
+2. shelf et script de démarrage, comme avant ;
+3. LuxCore :
+   - Python du serveur, choisi parmi le courant, `py -0p`,
+     `%LOCALAPPDATA%\Programs\Python\Python3*`, `C:\Python3*` et le registre :
+     version 3.10 à 3.13, avec pip ; préférence à celui qui a déjà pyluxcore
+     2.11.2 ; pip réparé par `ensurepip` si besoin ;
+   - `pip install pyluxcore==2.11.2 numpy OpenEXR` seulement s'il en manque ;
+     hors ligne → code 3 et message clair ;
+   - réglage `clarisse_add_luxcore.json` (voir `contract-changes.md`) ;
+   - `prefill_cache.py` lancé en arrière-plan, sans fenêtre, journal
+     `%LOCALAPPDATA%\ClarisseAdd\prefill.log` ; pas relancé s'il tourne déjà ;
+4. modules C++ : construit ceux qui n'ont pas de DLL ou dont une source est
+   plus récente (`native/build.py`, un par un ; `*_sonde`, `*_test`, `*_probe`
+   exclus). Un échec n'empêche pas le reste (code 4).
+Options : `--check`, `--no-luxcore`, `--build auto|plan|skip`, `--no-prefill`.
+Codes : 0 tout en place, 1 Clarisse introuvable, 2 pas de Python utilisable,
+3 pyluxcore non installé, 4 module(s) C++ en échec, 5 Clarisse ouvert.
+
+Banc `luxcore/tests/install_check.py` (9/9) : `--check` ; Clarisse « ouvert »
+→ code 5 sans aucune écriture ; deux installations de suite → codes 0 / 0,
+`shelf.cfg` et réglage identiques, rien retéléchargé, pré-remplissage terminé
+« OK » ; venv sans pyluxcore + pip hors ligne → code 3, message clair, réglage
+intact ; vraie construction de `hello` puis « à jour ». Une installation déjà
+faite prend 2,5 s.

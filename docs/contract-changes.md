@@ -319,3 +319,37 @@ session layer (banc `luxcore/tests/geo_check.py`, 9/9). Précisions à graver :
    Le point 6 « par matériau par objet » est donc caduc ; le serveur avertit.
 5. `light.group` (≥ 1) → `scene.lights.<n>.id` ; l'AOV `RADIANCE_GROUP` prend
    le même numéro.
+
+## 2026-12-02 — session matériaux — `transparency` LuxCore est une opacité
+
+Mesuré au banc pyluxcore (`native/tests/luxcore_materials_luxparse.py`) :
+`transparency`, `transparency.front`, `transparency.back` valent **1 = opaque,
+0 = invisible**. Les nodes `Lux*` ont désormais 1 par défaut. Conséquence pour
+la traduction v2.4 côté layer : l'`opacity` d'un matériau natif se transmet
+**sans inversion**. Et un `mix`/`twosided`/`glossycoating` dont une référence
+est vide n'est pas rendable par LuxCore : le layer le signale (`log warn`) et
+envoie un gris, comme pour un matériau inconnu.
+
+## 2026-12-02 (nuit) — session serveur — installation : réglage `clarisse_add_luxcore.json`
+
+Écrit par `install.py` (via `luxcore/install_luxcore.py`), lu par
+`LayerLux` / `RendererLux` :
+
+```
+%APPDATA%\Isotropix\Clarisse\clarisse_add_luxcore.json
+{
+  "server_python": "C:\...\Python313\python.exe",   // Python >= 3.10 avec pyluxcore 2.11.2
+  "server_script": "<dépôt>\luxcore\server\lux_server.py",
+  "pyluxcore": "2.11.2",
+  "kernel_cache": "%LOCALAPPDATA%\ClarisseAdd\luxcore_kernel_cache",
+  "prefill_log": "%LOCALAPPDATA%\ClarisseAdd\prefill.log",
+  "installed": "2026-12-02T23:10:00"
+}
+```
+
+Règle proposée pour le client : si l'attribut `server_python` du layer est
+vide ou vaut sa valeur par défaut du CID, prendre `server_python` de ce
+fichier ; idem `server_script` (après `CLARISSE_LUX_SERVER_SCRIPT`, qui reste
+prioritaire pour les bancs). Fichier absent ou illisible → valeur du CID
+(comportement actuel). Le fichier n'est écrit que si pyluxcore est réellement
+installé dans ce Python : sa présence garantit un serveur lançable.
