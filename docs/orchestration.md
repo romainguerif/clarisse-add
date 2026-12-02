@@ -31,10 +31,11 @@ Demandes de changement du contrat : `docs/contract-changes.md` (ajout seulement)
 
 | Nom | Id | Modèle | Fichiers attribués | Statut |
 |---|---|---|---|---|
-| lux-serveur | local_42789caa-6442-4103-b2c8-8d58ff61ddf1 | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md`, **+ `install.py`, `luxcore/install_luxcore.py` (délégués)** | v3 commité 32d352f ; en cours : installation en un clic |
-| lux-layer | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | calibrage+robustesse 5e27fd0, géométries 023743e ; en cours : batch, caméras, puis refonte `ModuleLayer3d` (+ `LayerLuxSimple` de secours), lumières par layer, mattes, motion blur, matériaux |
-| lux-materiaux | local_c441658c-b1e0-4a49-a231-614a43c3823f | Opus | `native/luxcore_materials/`, `native/tests/luxcore_materials_*`, `docs/luxcore-materials.md` | en cours |
-| etude-render-aov | local_3edaccee-9220-4553-b23b-4b140ffaa1b9 | Opus | `docs/clarisse-render-aov.md`, `native/tests/etude_*`, **`native/luxcore_renderer/`, `native/tests/luxcore_renderer_*`** | étude commitée 19927cf / 2d20a4d ; en cours : code `RendererLux` (AOV dans l'AOV Editor natif) |
+| lux-serveur | local_42789caa-6442-4103-b2c8-8d58ff61ddf1 | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md`, `install.py`, `luxcore/install_luxcore.py` | au repos ; serveur v3, installeur, calibrage, revue commités |
+| lux-layer | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | (rendus à lux-layer-2) | **arrêtée** (contexte saturé) ; dernier commit 1a38700 ; répond aux questions |
+| lux-layer-2 | local_518016ce-d78c-43bf-a5db-131dffc97f17 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | en cours : constats L-* de la revue, puis refonte `ModuleLayer3d` + AOV (+ `LayerLuxSimple`), lumières par layer, mattes, matériaux, motion blur |
+| lux-materiaux | local_c441658c-b1e0-4a49-a231-614a43c3823f | Opus | `native/luxcore_materials/`, `native/tests/luxcore_materials_*`, `docs/luxcore-materials.md` | nodes commités 9c31647 ; en cours : constats M-* de la revue |
+| etude-render-aov | local_3edaccee-9220-4553-b23b-4b140ffaa1b9 | Opus | `docs/clarisse-render-aov.md`, `native/tests/etude_*`, `native/luxcore_renderer/`, `native/tests/luxcore_renderer_*`, `docs/megascenes-luxcore.md`, `native/tests/mega_*` | RendererLux commité e4edf86 ; en cours : mesure des méga-scènes |
 | fix-mirror | local_44ea3b90-9e13-49a1-9670-9c3a64f459eb | Sonnet | `native/mirror/`, `native/tests/mirror_*` | terminé, vérifié, commité a8bd2b7 |
 
 Règle git pour toutes : lecture seule (status, diff, log). Le maître commite.
