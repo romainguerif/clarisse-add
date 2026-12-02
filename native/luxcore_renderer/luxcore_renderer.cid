@@ -1,0 +1,134 @@
+class "RendererLux" "RendererRaytracer" {
+    #version 0.1
+    category "/LuxCore"
+    doc "Moteur LuxCoreRender (GPU) pour les layers LayerLux. A assigner a l'attribut Renderer d'un LayerLux. Il annonce les AOV LuxCore a l'AOV Editor et porte les reglages du rendu LuxCore (arret, caustiques, debruitage, serveur). Les reglages du raytracer Clarisse sont masques, sauf le motion blur, que LayerLux traduit. Table des AOV : docs/clarisse-render-aov.md."
+    attribute_group "luxcore" {
+        long "halt_spp" {
+            doc "Rendu final (Render Manager, cnode, mode Final) : nombre d'echantillons par pixel ou le rendu s'arrete. 0 = pas de limite en echantillons."
+            numeric_range yes 0 1000000
+            ui_range yes 16 4096
+            value 256
+        }
+        double "halt_time" {
+            doc "Rendu final : duree maximale en secondes. 0 = pas de limite en temps. Le rendu s'arrete a la premiere limite atteinte."
+            numeric_range yes 0 1000000
+            ui_range yes 0 3600
+            value 0
+        }
+        bool "caustics" {
+            doc "Caustiques par PhotonGI (verre, eau). En interactif, elles se calculent quand la scene ne bouge plus depuis Caustics Idle ; toute edition les suspend."
+            value no
+        }
+        double "caustics_idle_s" {
+            doc "Interactif : secondes sans edition avant de lancer le calcul des caustiques."
+            numeric_range yes 0 60
+            ui_range yes 0 5
+            value 1
+        }
+        bool "denoise" {
+            doc "Debruitage OptiX (GPU) de l'image publiee."
+            value yes
+        }
+        string "server_python" {
+            doc "L'interpreteur Python qui porte pyluxcore (Python 3.13). Le serveur LuxCore est lance avec lui."
+            value "C:\Users\Anon\AppData\Local\Programs\Python\Python313\python.exe"
+        }
+        long "object_mask_id" {
+            doc "Id d'objet LuxCore de l'AOV lux_object_mask."
+            numeric_range yes 0 2147483647
+            value 0
+        }
+        long "material_mask_id" {
+            doc "Id de materiau LuxCore de l'AOV lux_material_mask."
+            numeric_range yes 0 2147483647
+            value 0
+        }
+    }
+    set "integration_model" {
+        hidden yes
+    }
+    set "integrator" {
+        hidden yes
+    }
+    set "integrators" {
+        hidden yes
+    }
+    set "bucket_width" {
+        hidden yes
+    }
+    set "bucket_height" {
+        hidden yes
+    }
+    set "packet_width" {
+        hidden yes
+    }
+    set "packet_height" {
+        hidden yes
+    }
+    set "previz_mode" {
+        hidden yes
+    }
+    set "anti_aliasing_sample_count" {
+        hidden yes
+    }
+    set "refinement_sample_count" {
+        hidden yes
+    }
+    set "refinement_maximum_sample_count" {
+        hidden yes
+    }
+    set "refinement_variance_threshold" {
+        hidden yes
+    }
+    set "anti_aliasing_sampling_mode" {
+        hidden yes
+    }
+    set "anti_aliasing_filter" {
+        hidden yes
+    }
+    set "anti_aliasing_filter_mode" {
+        hidden yes
+    }
+    set "anti_aliasing_filter_size" {
+        hidden yes
+    }
+    set "subsample_quality" {
+        hidden yes
+    }
+    set "shading_oversampling" {
+        hidden yes
+    }
+    set "lock_sampling_noise" {
+        hidden yes
+    }
+    set "sampling_seed" {
+        hidden yes
+    }
+    set "refinement_variance_mode" {
+        hidden yes
+    }
+    set "refinement_variance_filter" {
+        hidden yes
+    }
+    set "motion_blur_sampling_mode" {
+        hidden yes
+    }
+    set "motion_blur_shutter_curve" {
+        hidden yes
+    }
+    set "enable_tone_mapping" {
+        hidden yes
+    }
+    set "affect_color_aovs" {
+        hidden yes
+    }
+    set "tone_mapping_curve" {
+        hidden yes
+    }
+    set "export_aovs" {
+        hidden yes
+    }
+    set "verbose" {
+        hidden yes
+    }
+}

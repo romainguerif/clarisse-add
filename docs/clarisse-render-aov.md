@@ -350,6 +350,81 @@ qu'une de ces DLL, voyant un « Layer 3D », pilote elle-même le renderer
    `selected_aov_list` du layer. Si l'Image View plante ou rend autre chose
    que l'image constante, la variante B tombe et on revient au §2.3.
 
+### 2.8 `RendererLux` et la table des AOV — fait (2026-12-02)
+
+Romain a tranché « fonce » pour l'AOV Editor natif. Étape 1 du plan §2.6
+réalisée : module `native/luxcore_renderer/`.
+
+**Le renderer** — classe `RendererLux`, CID dérivé de `RendererRaytracer`,
+catégorie `/LuxCore`, module `ModuleRendererRaytracer` nu, callback
+`cb_get_aovs`. Il ne rend rien : LayerLux pilote le serveur.
+- Attributs (groupe `luxcore`) : `halt_spp` (256 ; 0 = sans limite),
+  `halt_time` (s, 0 = sans limite ; arrêt à la première limite), `caustics`,
+  `caustics_idle_s` (1,0), `denoise` (oui), `server_python`,
+  `object_mask_id`, `material_mask_id` (ids des AOV masques).
+- Masqués (`set "<nom>" { hidden yes }`) : tous les réglages du raytracer
+  Clarisse **sauf le motion blur** (`motion_blur_mode`, `_settings`,
+  `_sample_count`, `_direction`, `_length`, `_shutter_begin`, `_shutter_end`),
+  que LayerLux traduit (§6). `motion_blur_shutter_curve` est masqué : LuxCore
+  n'a qu'un obturateur linéaire.
+- Groupes `lux_*` déclarés au `OfChannelManager` dans `on_register_module`
+  (et redéclarés au besoin par `cb_get_aovs`), avec profondeur explicite.
+  Le registre est global : **le premier qui déclare un nom gagne**. Ne
+  déclarer `lux_*` nulle part ailleurs (la sonde `EtudeAovB` le fait pour
+  `lux_caustic`, d'où un `lux_caustic` en 32 bits quand elle est chargée).
+
+**La table** — source unique : `native/luxcore_renderer/luxcore_aov_table.h`
+(`LUX_AOVS[]`, `LUX_AOV_COUNT`), à inclure par LayerLux. La valeur écrite par
+l'AOV Editor dans `selected_aov_list` est le **nom de groupe** ; LayerLux la
+traduit ainsi (noms de sortie vérifiés dans `pyluxcore.pyd` 2.11.2) :
+
+| Groupe Clarisse (`selected_aov_list`) | Usine ? | Canaux | Bits | Sortie LuxCore `{type, id}` |
+|---|---|---|---|---|
+| `depth` | oui | `depth.z` (EXR `depth.Z`) | 32 | `{DEPTH}` |
+| `albedo` | oui | `albedo.red/green/blue/alpha` | 16 | `{ALBEDO}` |
+| `world_normal` | oui | `world_normal.x/y/z` | 32 | `{SHADING_NORMAL}` |
+| `pbr_emission` | oui | `pbr_emission.red/green/blue` | 16 | `{EMISSION}` |
+| `lux_position` | | `.x .y .z` | 32 | `{POSITION}` |
+| `lux_geometry_normal` | | `.x .y .z` | 32 | `{GEOMETRY_NORMAL}` |
+| `lux_direct_diffuse` | | `.red .green .blue` | 16 | `{DIRECT_DIFFUSE}` |
+| `lux_indirect_diffuse` | | rgb | 16 | `{INDIRECT_DIFFUSE}` |
+| `lux_direct_glossy` | | rgb | 16 | `{DIRECT_GLOSSY}` |
+| `lux_indirect_glossy` | | rgb | 16 | `{INDIRECT_GLOSSY}` |
+| `lux_indirect_specular` | | rgb | 16 | `{INDIRECT_SPECULAR}` |
+| `lux_caustic` | | rgb | 16 | `{CAUSTIC}` (PhotonGI : `caustics` du renderer) |
+| `lux_irradiance` | | rgb | 16 | `{IRRADIANCE}` |
+| `lux_direct_shadow` | | `.value` | 16 | `{DIRECT_SHADOW_MASK}` |
+| `lux_indirect_shadow` | | `.value` | 16 | `{INDIRECT_SHADOW_MASK}` |
+| `lux_object_id` | | `.value` | 32, filtrage FIRST | `{OBJECT_ID}` |
+| `lux_material_id` | | `.value` | 32, filtrage FIRST | `{MATERIAL_ID}` |
+| `lux_object_mask` | | `.value` | 16 | `{OBJECT_ID_MASK, id: renderer.object_mask_id}` |
+| `lux_material_mask` | | `.value` | 16 | `{MATERIAL_ID_MASK, id: renderer.material_mask_id}` |
+| `lux_samplecount` | | `.value` | 32, filtrage FIRST | `{SAMPLECOUNT}` |
+| `lux_light_group_0` … `_7` | | rgb | 16 | `{RADIANCE_GROUP, id: 0 … 7}` (groupe = `light.group` du contrat v2.6) |
+
+Les canaux se nomment `<groupe>.<composante>` ; le nom exact se lit dans le
+registre (`OfChannelManager::get_channel_names(index)`), jamais reconstruit à
+la main. `enabled_aov_list[i] = faux` → AOV ignoré.
+`aov_blend_override_list` : sans objet pour LuxCore, ignoré.
+
+**Création** : `native/tests/luxcore_renderer_make.py` (script de shelf) crée
+un `RendererLux` dans `project:/` et l'assigne aux layers sélectionnés (une
+image sélectionnée donne ses layers). Fonctions réutilisables
+`create_renderer(context)`, `assign_renderer(layer, renderer)`.
+
+**Banc** : `python native/tests/luxcore_renderer_run.py` (Python 3.13) →
+**11 verdicts, 0 échec** (2026-12-02) : création, module raytracer,
+attributs, masquage, catégorie `/LuxCore`, assignation par le script de
+shelf à la sonde `EtudeAovB` (ModuleLayer3d), `get_available_aovs` du layer =
+les **28 groupes de la table, dans l'ordre** (0 sans renderer), noms de canaux,
+profondeurs (16 / 32 bits), projet sauvé puis relu et rendu en batch, EXR
+écrit. Le banc n'appelle pas LuxCore.
+
+**Reste** (session layer) : LayerLux en `ModuleLayer3d` (plan §2.6 étape 2),
+lecture de `selected_aov_list`, réglages lus sur le renderer au lieu du layer.
+Et la vérification GUI de l'AOV Editor, de l'Image View et de la 3D View
+(§2.6 étape 5), que Romain a choisi de faire sur le vrai LayerLux.
+
 ### 2.5 Sortie EXR — décision de Romain : tout en EXR
 
 Mesures [S] sur les EXR du batch (lus par `native/tests/etude_exr_channels.py`,
