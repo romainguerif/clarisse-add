@@ -427,7 +427,7 @@ static const LuxMatRecipe s_mat_recipes[] = {
 static const LuxTexRecipe s_tex_recipes[] = {
     { "LuxTextureConstfloat1", LUX_TEX_CONST1, 0, "value", nullptr, nullptr, nullptr, nullptr },
     { "LuxTextureConstfloat3", LUX_TEX_CONST3, 0, "value", nullptr, nullptr, nullptr, nullptr },
-    { "LuxTextureImagemap", LUX_TEX_IMAGEMAP, 2, "file", "gain", "gamma", nullptr, nullptr },
+    { "LuxTextureImagemap", LUX_TEX_IMAGEMAP, 2, nullptr, "gain", "gamma", nullptr, nullptr },
     { "LuxTextureCheckerboard2d", LUX_TEX_CHECKER2D, 2, "texture1", "texture2", nullptr, nullptr, nullptr },
     { "LuxTextureDots", LUX_TEX_DOTS, 2, "inside", "outside", nullptr, nullptr, nullptr },
     { "LuxTextureUv", LUX_TEX_UV, 2, nullptr, nullptr, nullptr, nullptr, nullptr },
@@ -443,7 +443,7 @@ static const LuxTexRecipe s_tex_recipes[] = {
     { "LuxTextureBlenderClouds", LUX_TEX_BNOISE, 3, "noisesize", "noisedepth", nullptr, nullptr, nullptr },
     { "LuxTextureBlenderDistortednoise", LUX_TEX_BNOISE, 3, "noisesize", nullptr, nullptr, nullptr, nullptr },
     { "LuxTextureBlenderMagic", LUX_TEX_BNOISE, 3, nullptr, nullptr, nullptr, nullptr, nullptr },
-    { "LuxTextureBlenderMarble", LUX_TEX_MARBLE, 3, nullptr, nullptr, "noisesize", nullptr, nullptr },
+    { "LuxTextureBlenderMarble", LUX_TEX_BMARBLE, 3, nullptr, nullptr, "noisesize", nullptr, nullptr },
     { "LuxTextureBlenderMusgrave", LUX_TEX_BNOISE, 3, "noisesize", nullptr, nullptr, nullptr, nullptr },
     { "LuxTextureBlenderNoise", LUX_TEX_NEUTRAL, 0, nullptr, nullptr, nullptr, nullptr, nullptr },
     { "LuxTextureBlenderStucci", LUX_TEX_BNOISE, 3, "noisesize", nullptr, nullptr, nullptr, nullptr },

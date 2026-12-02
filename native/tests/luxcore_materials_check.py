@@ -480,6 +480,111 @@ m_deg.get_attribute("roughness").set_texture(fb)
 ix.cmds.SetValues([str(m_deg) + ".emission"], ["1e30", "0", "0"])
 case("valeurs_degenerees", m_deg, "division par zero, puissance negative, plage vide, octaves 29, brique 0, emission 1e30")
 
+
+# --------------------------------------------------------------------------
+# 8. Revue M-1..M-4 : la valeur juste est prise au rendu qui suit une
+#    edition, sans edition supplementaire ; et stress multi-fils.
+# --------------------------------------------------------------------------
+
+green_png = os.environ.get("LUXMAT_IMAGE2", "")
+
+# M-1 : brancher une texture sur kd -> le rendu suivant la montre.
+m1 = ix.cmds.CreateObject("m1_mat", "LuxMaterialMatte", "Global", "project:/")
+ix.cmds.SetValues([str(m1) + ".kd"], ["0", "0", "1"])
+shot(m1, "m1_avant")                                  # bleu
+red = ix.cmds.CreateObject("m1_rouge", "LuxTextureConstfloat3", "Global", "project:/")
+ix.cmds.SetValues([str(red) + ".value"], ["1", "0", "0"])
+m1.get_attribute("kd").set_texture(red)
+shot(m1, "m1_branche")                                # rouge attendu
+ix.delete_item(red)
+shot(m1, "m1_supprime")                               # bleu attendu, sans plantage
+
+# M-2 / M-3 : preset et fichier changes, rendu immediatement apres.
+m2 = ix.cmds.CreateObject("m2_metal", "LuxMaterialMetal2", "Global", "project:/")
+ix.cmds.SetValues([str(m2) + ".preset"], ["gold"])
+shot(m2, "m2_or")
+ix.cmds.SetValues([str(m2) + ".preset"], ["silver"])
+shot(m2, "m2_argent")
+if green_png:
+    m3img = ix.cmds.CreateObject("m3_image", "LuxTextureImagemap", "Global", "project:/")
+    ix.cmds.SetValues([str(m3img) + ".file"], [IMAGE])
+    ix.cmds.SetValues([str(m3img) + ".gamma"], ["1.0"])
+    m3 = ix.cmds.CreateObject("m3_mat", "LuxMaterialMatte", "Global", "project:/")
+    m3.get_attribute("kd").set_texture(m3img)
+    shot(m3, "m3_avant")                              # degrade rouge -> bleu
+    ix.cmds.SetValues([str(m3img) + ".file"], [green_png])
+    shot(m3, "m3_fichier")                            # vert attendu
+
+# M-4 : opacite passee sous 1 -> transparent des le rendu suivant.
+m4 = ix.cmds.CreateObject("m4_mat", "LuxMaterialMatte", "Global", "project:/")
+ix.cmds.SetValues([str(m4) + ".transparency__front"], ["0.2", "0.2", "0.2"])
+shot(m4, "m4_opacite")                                # alpha ~0.2 attendu
+
+# Stress : rendu natif multi-fils pendant qu'on edite, debranche, supprime et
+# rebranche. Toutes les editions partent du fil principal pendant que les
+# fils de rendu tournent.
+ix.cmds.SetValues([str(renderer) + ".anti_aliasing_sample_count"], ["64"])
+ix.cmds.SetValues([str(image) + ".resolution[0]", str(image) + ".resolution[1]"], ["640", "360"])
+edits = {"n": 0, "pendant_rendu": 0, "suppressions": 0, "rebranchements": 0}
+state = {"tex": checker, "k": 0}
+presets = ["gold", "silver", "copper", "aluminium", ""]
+
+
+def one_edit():
+    k = state["k"]
+    state["k"] = k + 1
+    step = k % 8
+    if step == 0:
+        ix.cmds.SetValues([str(metal) + ".preset"], [presets[k % len(presets)]])
+    elif step == 1 and img is not None:
+        ix.cmds.SetValues([str(img) + ".file"], [green_png if (k // 8) % 2 else IMAGE])
+    elif step == 2:
+        wall.get_attribute("kd").set_texture(None)      # debrancher
+        ix.cmds.SetValues([str(wall) + ".kd"], ["0.3", "0.6", "0.3"])
+    elif step == 3:
+        # supprimer la texture branchee, en creer une neuve et la rebrancher
+        old = state["tex"]
+        new = ix.cmds.CreateObject("stress_damier_%d" % k, "LuxTextureCheckerboard2d", "Global", "project:/")
+        ix.cmds.SetValues([str(new) + ".mapping__uvscale[0]", str(new) + ".mapping__uvscale[1]"], [str(2 + k % 7), "3"])
+        wall.get_attribute("kd").set_texture(new)
+        edits["rebranchements"] += 1
+        if old is not None and old is not checker:
+            ix.delete_item(old)
+            edits["suppressions"] += 1
+        state["tex"] = new
+    elif step == 4:
+        ix.cmds.SetValues([str(glass) + ".transparency__front"], ["%.2f" % (0.3 + 0.1 * (k % 7))] * 3)
+    elif step == 5:
+        ix.cmds.SetValues([str(checker) + ".mapping__uvscale[0]"], [str(1 + k % 9)])
+    elif step == 6:
+        disney.get_attribute("roughness").set_texture(scale if (k // 8) % 2 else fb)
+    else:
+        ix.cmds.SetValues([str(mix) + ".amount"], ["%.2f" % ((k % 10) / 10.0)])
+    edits["n"] += 1
+
+
+t0 = time.time()
+mod = image.get_module()
+renders_done = 0
+while time.time() - t0 < 25:
+    if mod.is_image_dirty(FULL):
+        mod.compute_image(FULL, FULL)
+        renders_done += 1
+    burst = 0
+    while ix.application.is_evaluating() and burst < 40:
+        one_edit()
+        edits["pendant_rendu"] += 1
+        burst += 1
+        ix.application.wait_for_events()
+    if not ix.application.is_evaluating():
+        one_edit()
+        ix.application.wait_for_events()
+ok = render(image, "stress_final")
+say("       stress : %d editions dont %d pendant un rendu, %d suppressions, %d rebranchements, %d rendus lances en %.0f s"
+    % (edits["n"], edits["pendant_rendu"], edits["suppressions"], edits["rebranchements"], renders_done, time.time() - t0))
+check(ok and edits["pendant_rendu"] > 20,
+      "stress multi-fils : rendus natifs pendant editions, suppressions et rebranchements, sans plantage")
+renders.append("stress_final")
 # Props par defaut de chaque node, telles que le layer les enverra : validees
 # ensuite par pyluxcore (luxcore_materials_luxparse.py).
 defaults = {}

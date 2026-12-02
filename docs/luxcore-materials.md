@@ -141,7 +141,10 @@ que `transparency.front` est < 1 ou texturée.
 - **Boucles** : Clarisse refuse elle-même une référence ou une texture qui
   créerait un cycle (« will create a cyclic dependency », mesuré pour mix →
   lui-même, mix A ↔ mix B, scale ↔ scale). En défense supplémentaire, le
-  runtime coupe à 8 matériaux imbriqués et 32 textures chaînées.
+  runtime coupe à 8 matériaux imbriqués, 32 textures chaînées, et 4096
+  évaluations de textures par évaluation de premier niveau (un graphe en
+  losange — 25 `add` dont les deux entrées sont la précédente — rendrait
+  sinon 2^25 évaluations par échantillon) : au-delà, gris neutre.
 - **Node supprimé** alors qu'il est branché : la référence se vide, l'aperçu
   retombe sur la valeur constante ou un gris, la lecture n'émet plus de
   `{"tex"}`/`{"mat"}` vers lui.
@@ -227,11 +230,12 @@ l'Image View native.
   chaîne le callback hérité pour ne rien retirer au traitement de la base.
 - Ce callback est appelé **avant** que Clarisse n'enregistre la nouvelle
   valeur (mesuré : `preset` relu à son ancienne valeur ; l'imagemap ne
-  semblait marcher que parce que `gamma` était réglé après `file`). Les
-  évaluateurs de textures y sont resynchronisés, mais les constantes tirées des
-  attributs (preset, fichier, mapping, gain d'émission, drapeau de
-  transparence) sont recalculées **au premier ombrage qui suit** un changement
-  (drapeau atomique `stale`).
+  semblait marcher que parce que `gamma` était réglé après `file`). On n'y lit
+  donc **rien**. Depuis la revue (M-1…M-4), tout ce que les fils de rendu
+  lisent vient d'un **instantané par contexte d'évaluation**
+  (`cb_create_eval_data`), construit quand les valeurs sont enregistrées ;
+  voir « Modèle de fils » plus bas. Le drapeau `stale` et le `const_cast` ont
+  disparu.
 - `CtxSample::get_eye_direction()` ne donne un éclairage correct que pour un
   objet centré : on prend la direction du rayon (`CtxFragment::get_ray()`).
 - Sans `ModuleMaterial::set_is_transparent`, l'opacité rendue par
@@ -256,6 +260,51 @@ l'Image View native.
   (destruction tardive de ses objets), après un travail correct : le validateur
   sort par `os._exit`. Toute session qui scripte pyluxcore hors serveur doit le
   savoir.
+
+## Modèle de fils (revue `docs/revue-luxcore.md`, section B)
+
+- Les fils de rendu ne lisent **que des instantanés immuables**. Pour chaque
+  contexte d'évaluation, `cb_create_eval_data` construit un `MatSnap` /
+  `TexSnap` : évaluateurs `OfAttrDynEvaluator` **fraîchement liés** (donc
+  aux textures branchées à ce moment-là), constantes lues (preset, fichier,
+  mapping 2D, gain d'émission), matériaux référencés résolus. `shade_basic` et
+  `evaluate` le relisent par `CtxEval::get_eval_data()` ; `cb_destroy_eval_data`
+  le libère.
+- **Mesuré** : `cb_create_eval_data` hérité de `Material`, `Texture` et
+  `TextureSpatial` est le même talon générique que `cb_create_class_eval_data`
+  (callback libre) ; pendant le banc, 100 % des ombrages et évaluations passent
+  par l'instantané (instrumentation temporaire, aucun repli constaté). Le repli
+  (contexte sans eval data) construit un instantané local, privé au fil.
+- Les modules ne gardent que leur recette, figée. Seul état encore écrit : le
+  drapeau de transparence d'un matériau, et **uniquement depuis le fil
+  principal** (construction, callback de changement).
+- Un marqueur (`magic`) vérifie que l'eval data est bien un instantané Lux
+  avant de s'en servir.
+
+### Statut des constats M-*
+
+| Réf. | Statut | Ce qui a changé / la preuve |
+|---|---|---|
+| M-1 | **corrigé** | évaluateurs liés à chaque instantané, plus jamais resynchronisés depuis le callback. Banc : texture branchée → rouge au rendu suivant (`m1_branche`), texture supprimée → retour à la constante bleue sans plantage (`m1_supprime`). Hypothèse restante : qu'une texture ne soit pas supprimée *pendant* la vie d'un contexte d'évaluation en cours (le stress en supprime 42 pendant des rendus sans plantage, à reconfirmer dans Clarisse ouvert) |
+| M-2 | **corrigé** | plus aucune écriture depuis les fils de rendu ; instantané privé par contexte. Banc : `gold` puis `silver` pris au rendu suivant (`m2_or`, `m2_argent`) |
+| M-3 | **corrigé** | plus de drapeau consommé ; l'instantané est construit après l'enregistrement. Banc : changement de fichier pris au rendu suivant (`m3_fichier`) |
+| M-4 | **corrigé** | dès que `transparency__front` change, le matériau se déclare transparent (fil principal) ; banc : opacité 0,2 prise au rendu suivant (`m4_opacite`) |
+| M-5 | **corrigé** | budget de 4096 évaluations par évaluation de premier niveau |
+| M-6 | **corrigé** | recettes et callbacks hérités lus par `find()` ; tables figées à l'enregistrement |
+| M-7 | **corrigé** | l'échec de lecture vit dans l'instantané : le rendu suivant réessaie |
+| M-8 | **corrigé** | slot `file` retiré de la recette imagemap (lu par nom) ; `generate.py` refuse un slot non numérique ou une référence de matériau mal typée |
+| M-9 | **corrigé** | `ifloor`/`wrapc`/`iclampf` : NaN → 0, coordonnées repliées à ±1e6, entiers bornés ; tailles de bruit nulles bornées |
+| M-10 | **corrigé** | un `eval` en échec rend la valeur par défaut |
+| M-11 | **corrigé** | `LUX_TEX_BMARBLE` : `noisesize` lu comme une taille |
+| M-12 | **corrigé, hypothèse à tester dans Clarisse** | les valeurs sont lues à la création de chaque contexte d'évaluation, donc à chaque image d'une séquence ; non vérifié pour les sous-images du flou de bougé |
+| M-13 | **corrigé** | référence ignorée si sa classe n'est pas un `Material` ou n'a pas de `cb_shade_basic` |
+| M-14 | **corrigé (doc)** | règle : une entrée `@unlinked` branchée sur une texture **native non traduite** est **omise** (comme non branchée) — c'est ce que fait déjà `read_node` du banc ; `double[2]`/`double[16]` sont demandés au contrat (`contract-changes.md`) |
+
+**Stress** (banc, section 8) : 30 s de rendus natifs 640×360 à 64 échantillons
+pendant lesquels le fil principal enchaîne 346 éditions, dont ~230 pendant un
+rendu en cours : presets, fichier d'imagemap, débranchement, **42 suppressions
+de texture branchée et 43 rebranchements**, opacité, mapping, branchement de
+rugosité, `amount` d'un mix. Aucun plantage ; image finale finie.
 
 ## Banc (`native/tests/luxcore_materials_run.py`)
 
@@ -345,7 +394,7 @@ Groupe `lux_common`, sur tous les materiaux : `transparency.front`, `transparenc
 | `LuxTextureBlenderClouds` | `blender_clouds` | TextureSpatial | 3d | `noisetype`, `noisebasis`, `noisesize`, `noisedepth`, `bright`, `contrast` | BNOISE |
 | `LuxTextureBlenderDistortednoise` | `blender_distortednoise` | TextureSpatial | 3d | `noise_distortion`, `noisebasis`, `noisesize`, `distortion`, `bright`, `contrast` | BNOISE |
 | `LuxTextureBlenderMagic` | `blender_magic` | TextureSpatial | 3d | `noisedepth`, `turbulence`, `bright`, `contrast` | BNOISE |
-| `LuxTextureBlenderMarble` | `blender_marble` | TextureSpatial | 3d | `marbletype`, `noisebasis`, `noisebasis2`, `noisedepth`, `noisesize`, `noisetype`, `turbulence`, `bright`, `contrast` | MARBLE |
+| `LuxTextureBlenderMarble` | `blender_marble` | TextureSpatial | 3d | `marbletype`, `noisebasis`, `noisebasis2`, `noisedepth`, `noisesize`, `noisetype`, `turbulence`, `bright`, `contrast` | BMARBLE |
 | `LuxTextureBlenderMusgrave` | `blender_musgrave` | TextureSpatial | 3d | `musgravetype`, `noisebasis`, `dimension`, `intensity`, `lacunarity`, `offset`, `gain`, `octaves`, `noisesize`, `bright`, `contrast` | BNOISE |
 | `LuxTextureBlenderNoise` | `blender_noise` | Texture | -- | `noisedepth`, `bright`, `contrast` | NEUTRAL |
 | `LuxTextureBlenderStucci` | `blender_stucci` | TextureSpatial | 3d | `stuccitype`, `noisebasis`, `noisetype`, `noisesize`, `turbulence`, `bright`, `contrast` | BNOISE |

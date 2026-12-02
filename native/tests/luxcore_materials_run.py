@@ -40,16 +40,20 @@ def main():
     image = os.path.join(OUT, "degrade.png")
     if not os.path.isfile(image):
         magick("-size", "256x256", "gradient:red-blue", "-rotate", "90", image)
+    green = os.path.join(OUT, "vert.png")           # second fichier (revue M-3)
+    if not os.path.isfile(green):
+        magick("-size", "64x64", "xc:#00C000", green)
 
     env = dict(os.environ)
-    env.update(LUXMAT_REPO=REPO, LUXMAT_OUT=OUT, LUXMAT_IMAGE=image if os.path.isfile(image) else "")
+    env.update(LUXMAT_REPO=REPO, LUXMAT_OUT=OUT, LUXMAT_IMAGE=image if os.path.isfile(image) else "",
+               LUXMAT_IMAGE2=green if os.path.isfile(green) else "")
     command = [os.path.join(CLARISSE, "cnode.exe"), os.path.join(HERE, "empty.project"),
                "-module_path", os.path.join(CLARISSE, "module"), os.path.join(NATIVE, "build"),
                "-script", os.path.join(HERE, "luxcore_materials_check.py")]
     log_path = os.path.join(OUT, "cnode.log")
     with open(log_path, "wb") as log:
         proc = subprocess.Popen(command, cwd=CLARISSE, env=env, stdout=log, stderr=subprocess.STDOUT)
-        timer = threading.Timer(400, lambda: subprocess.call(["taskkill", "/F", "/PID", str(proc.pid)]))
+        timer = threading.Timer(700, lambda: subprocess.call(["taskkill", "/F", "/PID", str(proc.pid)]))
         timer.start()
         proc.wait()
         timer.cancel()
@@ -98,16 +102,20 @@ def main():
     names = json.load(open(listing)) if os.path.isfile(listing) else []
     black_ok = {"def_m_null"}
     bad = []
+    measured = {}
     for name in names:
         exr = os.path.join(OUT, name + ".exr")
         tif = os.path.join(OUT, name + ".tif")
         if os.path.exists(tif):
             os.remove(tif)
         subprocess.run([ICONVERT, exr, tif], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        stats = magick(tif, "-alpha", "off", "-format", "%[fx:mean] %[fx:mean.r] %[fx:mean.g] %[fx:maxima]", "info:")
+        stats = magick(tif, "-alpha", "off", "-format",
+                       "%[fx:mean] %[fx:mean.r] %[fx:mean.g] %[fx:mean.b] %[fx:maxima]", "info:")
+        alpha = magick(tif, "-alpha", "extract", "-format", "%[fx:mean]", "info:")
         os.remove(tif) if os.path.exists(tif) else None
         try:
-            mean, r, g, mx = [float(x) for x in stats.split()]
+            mean, r, g, bl, mx = [float(x) for x in stats.split()]
+            measured[name] = dict(r=r, g=g, b=bl, a=float(alpha))
         except ValueError:
             bad.append("%s : illisible (%s)" % (name, stats[:80]))
             continue
@@ -123,6 +131,25 @@ def main():
     for b in bad:
         print("LUXMAT|        " + b)
     fails = fails or not ok
+
+    # Revue M-1..M-4 : la valeur editee doit apparaitre au rendu SUIVANT.
+    def expect(name, test, what):
+        mm = measured.get(name)
+        good = mm is not None and test(mm)
+        print("LUXMAT| %s %s : %s %s" % ("ok    " if good else "ECHEC ", what, name,
+              "" if mm is None else "(r %.3f g %.3f b %.3f a %.3f)" % (mm["r"], mm["g"], mm["b"], mm["a"])))
+        return good
+    scen = [
+        expect("m1_avant", lambda m: m["b"] > 2 * m["r"], "M-1 kd constant bleu"),
+        expect("m1_branche", lambda m: m["r"] > 2 * m["b"], "M-1 texture branchee prise au rendu suivant"),
+        expect("m1_supprime", lambda m: m["b"] > 2 * m["r"], "M-1 texture supprimee : retour a la constante, sans plantage"),
+        expect("m2_or", lambda m: m["b"] < 0.6 * m["r"], "M-2 preset gold pris au rendu suivant"),
+        expect("m2_argent", lambda m: m["b"] > 0.8 * m["r"], "M-2 preset silver pris au rendu suivant"),
+        expect("m3_fichier", lambda m: m["g"] > 2 * max(m["r"], m["b"]), "M-3 nouveau fichier d'imagemap pris au rendu suivant"),
+        expect("m4_opacite", lambda m: "m1_avant" in measured and m["a"] < 0.5 * measured["m1_avant"]["a"],
+               "M-4 opacite 0,2 prise au rendu suivant"),
+    ]
+    fails = fails or not all(scen)
 
     # Valeurs par defaut validees par le vrai LuxCore (Python 3.13 + pyluxcore).
     defaults = os.path.join(OUT, "defaults.json")

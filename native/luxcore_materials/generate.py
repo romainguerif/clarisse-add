@@ -237,6 +237,35 @@ def cstr(s):
     return "nullptr" if not s else '"%s"' % attr_name(s)
 
 
+NUMERIC_KINDS = ("col", "flt", "texonly", "colc", "dbl", "int")
+
+
+def validate_slots():
+    """Chaque slot d'apercu doit nommer une propriete NUMERIQUE de la classe :
+    le runtime y lie un OfAttrDynEvaluator, dont l'evaluation sur une chaine ou
+    une reference n'a pas de sens (revue M-8). Une table fausse arrete le
+    generateur au lieu de produire un piege dans le C++."""
+    errors = []
+    for m in lux_table.MATERIALS:
+        by = dict((p["name"], p) for p in m["props"] + lux_table.MATERIAL_COMMON)
+        for slot in ("color", "spec", "rough", "metal", "amount"):
+            name = m["preview"].get(slot)
+            if name and (name not in by or by[name]["kind"] not in NUMERIC_KINDS):
+                errors.append("LuxMaterial%s.preview.%s = %r" % (m["cls"], slot, name))
+        for slot in ("a", "b"):
+            name = m["preview"].get(slot)
+            if name and (name not in by or by[name]["kind"] != "mat"):
+                errors.append("LuxMaterial%s.preview.%s = %r (doit etre une reference de materiau)" % (m["cls"], slot, name))
+    for t in lux_table.TEXTURES:
+        by = dict((p["name"], p) for p in t["props"])
+        for slot in ("a", "b", "c", "d", "e"):
+            name = t["preview"].get(slot)
+            if name and (name not in by or by[name]["kind"] not in NUMERIC_KINDS):
+                errors.append("LuxTexture%s.preview.%s = %r" % (t["cls"], slot, name))
+    if errors:
+        sys.exit("slots d'apercu invalides :\n  " + "\n  ".join(errors))
+
+
 def registry_cpp(mats, texs):
     out = ["// GENERE par generate.py a partir de lux_table.py -- ne pas editer.",
            "//",
@@ -311,6 +340,7 @@ def doc_block(mats, texs):
 
 
 def main():
+    validate_slots()
     mats, texs, nodes = [], [], {"materials": [], "textures": []}
     written = 0
     keep = set()

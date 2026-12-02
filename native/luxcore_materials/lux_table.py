@@ -312,7 +312,7 @@ TEXTURES = [
          enum("wrap", ["repeat", "black", "white", "clamp"]),
          enum("storage", ["auto", "byte", "half", "float"]),
          P("randomizedtiling.enable", "bool", False)],
-        dict(kind="IMAGEMAP", a="file", b="gain", c="gamma"), mapping="2d",
+        dict(kind="IMAGEMAP", b="gain", c="gamma"), mapping="2d",  # file : lu par nom dans l instantane (M-8)
         doc="Image plaquee en UV."),
     # --- motifs 2D ------------------------------------------------------------
     tex("checkerboard2d", "Checkerboard2d", TS,
@@ -390,7 +390,7 @@ TEXTURES = [
         [enum("marbletype", ["soft", "sharp", "sharper"]), enum("noisebasis", NOISE_BASIS),
          enum("noisebasis2", ["sin", "saw", "tri"]), NOISE_DEPTH, NOISE_SIZE,
          enum("noisetype", NOISE_TYPE), TURB] + BRIGHT_CONTRAST,
-        dict(kind="MARBLE", c="noisesize"), mapping="3d"),
+        dict(kind="BMARBLE", c="noisesize"), mapping="3d"),
     tex("blender_musgrave", "BlenderMusgrave", TS,
         [enum("musgravetype", ["multifractal", "ridged_multifractal",
                                "hybrid_multifractal", "fBM", "hetero_terrain"]),
