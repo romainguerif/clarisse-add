@@ -50,3 +50,30 @@ Un nouveau maître lit ce fichier, puis `docs/contrat-pont-luxcore.md`,
 `docs/contract-changes.md`, `docs/rendu-interactif.md`, `docs/luxcore-sonde.md`,
 `git log -15`, et envoie un message aux sessions en cours pour qu'elles lui
 adressent leurs rapports.
+
+## Barre « production ready » (Romain, 2026-12-02)
+
+Romain exige que tout soit prêt pour la production. Critères, vérifiés par le
+maître avant de déclarer fini :
+
+1. **Aucun plantage de Clarisse** quoi qu'il arrive au serveur (tué, planté,
+   GPU absent, port pris, scène vide, objets sans UV, NaN) : le layer affiche
+   un message clair dans l'image et le Log, et repart.
+2. **Relance automatique** du serveur s'il meurt ; fermeture propre de tous
+   les processus à la fermeture de Clarisse (aucun orphelin).
+3. **Installation sans commande** : `install.py` installe pyluxcore, pré-remplit
+   le cache des noyaux, construit les modules ; un seul clic.
+4. **Scènes réelles** : tenue sur une scène de production (≥ 1 M triangles,
+   instances, textures 4K, plusieurs matériaux) avec mesures de temps et de
+   mémoire.
+5. **Rendu batch** : Render Manager et `cnode -image` produisent les fichiers
+   et les AOV attendus, sans intervention.
+6. **Docs utilisateur** : une page « LuxCore dans Clarisse » pour Romain
+   (créer, régler, rendre, limites connues).
+7. **Bancs** : chaque session laisse un banc relançable ; le maître les relance
+   tous avant le dernier commit.
+8. **Revue** : une relecture indépendante du code (sécurité des tampons,
+   threads, fuites) avant la fin.
+
+Ce qui ne peut pas être prouvé sans Romain : le comportement dans Clarisse
+ouvert sur ses propres scènes. Il reste la dernière étape.
