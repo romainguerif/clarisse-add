@@ -111,3 +111,39 @@ ouvert sur ses propres scènes. Il reste la dernière étape.
   Clarisse ouvert.
 - Garde-fou ajouté dans `~/.claude/settings.json` : tout heredoc/stdin vers
   Python est bloqué.
+
+## VRAIE PAUSE — 2026-12-02 en fin d'après-midi (Romain reprend le soir)
+
+**Toutes les sessions sont arrêtées.** Tout est commité et poussé (dernier
+commit : celui de ce fichier). Rien ne tourne : ni cnode, ni serveur LuxCore.
+
+### Pour reprendre (maître du soir)
+
+1. Lire ce fichier, puis `git log --oneline -25`.
+2. **À valider en premier**, avant tout nouveau travail :
+   - `15f2dfe` **wip serveur** (blocs d'instances, refus « scène trop grande »,
+     op `group`) : NON vérifié. Relancer les 8 bancs serveur +
+     `luxcore/tests/group_check.py` et `megascene_check.py`. La session serveur
+     (`local_42789caa-…`) a été interrompue en plein travail : lui demander où
+     elle en était.
+   - `427538d` layer refondu : base/faults/geo/batch vérifiés ×2 ; relancer
+     `--aov` et `--real` (annoncés verts, pas relancés par le maître).
+3. Ensuite, dans l'ordre :
+   - op `group` côté layer (après le serveur) ;
+   - **visibilités par objet** (reflets/réfractions/GI/ombres) : enquête de
+     l'étude (`local_3edaccee-…`) interrompue au début, sonde
+     `native/tests/vis_probe.py` en wip. Romain y tient : source LuxCore 2.11,
+     `transparency.shadow`, patch du noyau éventuel → `docs/visibilites-luxcore.md` ;
+   - L-7, L-8, L-15 de la revue (côté serveur) ;
+   - contrat v4 (regrouper `contract-changes.md`) ;
+   - doc utilisateur « LuxCore dans Clarisse » ;
+   - relance de tous les bancs, dernier commit ;
+   - essai de Romain dans Clarisse ouvert : `docs/luxcore-layer.md` §5.
+
+### Sessions (toutes au repos, réutilisables par SendMessage)
+
+lux-serveur `local_42789caa-6442-4103-b2c8-8d58ff61ddf1` ·
+lux-layer-2 `local_518016ce-d78c-43bf-a5db-131dffc97f17` ·
+lux-materiaux `local_c441658c-b1e0-4a49-a231-614a43c3823f` ·
+etude-render-aov `local_3edaccee-9220-4553-b23b-4b140ffaa1b9` ·
+(lux-layer `local_328f169a-…` et fix-mirror : terminées).
