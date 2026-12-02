@@ -1,0 +1,645 @@
+// lux_link.cpp -- processus, socket et memoire partagee du pont LuxCore.
+// Voir lux_link.h. Seul fichier du module qui inclut <windows.h>.
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+
+#include "lux_link.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+
+// build.py ne lie pas ws2_32 : on le demande ici, sans toucher a build.py.
+#pragma comment(lib, "ws2_32.lib")
+
+// ---------------------------------------------------------------------------
+// Utilitaires
+// ---------------------------------------------------------------------------
+
+static std::wstring widen(const std::string& s)
+{
+    if (s.empty()) return std::wstring();
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
+    return w;
+}
+
+static std::string narrow(const std::wstring& w)
+{
+    if (w.empty()) return std::string();
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), &s[0], n, nullptr, nullptr);
+    return s;
+}
+
+static std::string last_error_text(const char *what)
+{
+    const DWORD code = GetLastError();
+    char buf[512];
+    char msg[400] = "";
+    FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0,
+                   msg, sizeof(msg), nullptr);
+    for (char *p = msg; *p; ++p) if (*p == '\r' || *p == '\n') *p = ' ';
+    snprintf(buf, sizeof(buf), "%s : erreur %lu %s", what, (unsigned long)code, msg);
+    return buf;
+}
+
+static bool winsock_ready()
+{
+    static bool ok = [] {
+        WSADATA data;
+        return WSAStartup(MAKEWORD(2, 2), &data) == 0;
+    }();
+    return ok;
+}
+
+static void put_u32(std::vector<char>& out, uint32_t v)
+{
+    for (int i = 0; i < 4; ++i) out.push_back((char)((v >> (8 * i)) & 0xFF));
+}
+
+static uint32_t get_u32(const char *p)
+{
+    const unsigned char *u = (const unsigned char *)p;
+    return (uint32_t)u[0] | ((uint32_t)u[1] << 8) | ((uint32_t)u[2] << 16) | ((uint32_t)u[3] << 24);
+}
+
+// ---------------------------------------------------------------------------
+// JSON minimal
+// ---------------------------------------------------------------------------
+
+std::string json_escape(const std::string& s)
+{
+    std::string o;
+    o.reserve(s.size() + 2);
+    o += '"';
+    for (unsigned char c : s) {
+        switch (c) {
+        case '"': o += "\\\""; break;
+        case '\\': o += "\\\\"; break;
+        case '\n': o += "\\n"; break;
+        case '\r': o += "\\r"; break;
+        case '\t': o += "\\t"; break;
+        default:
+            if (c < 0x20) { char b[8]; snprintf(b, sizeof(b), "\\u%04x", c); o += b; }
+            else o += (char)c;
+        }
+    }
+    o += '"';
+    return o;
+}
+
+std::string json_number(double v)
+{
+    if (v != v || v > 1e300 || v < -1e300) return "0";   // NaN / infini : pas du JSON
+    char b[40];
+    snprintf(b, sizeof(b), "%.17g", v);
+    return b;
+}
+
+static void skip_ws(const std::string& j, size_t& i)
+{
+    while (i < j.size() && (j[i] == ' ' || j[i] == '\t' || j[i] == '\n' || j[i] == '\r')) ++i;
+}
+
+static bool parse_string(const std::string& j, size_t& i, std::string& out)
+{
+    if (i >= j.size() || j[i] != '"') return false;
+    ++i;
+    out.clear();
+    while (i < j.size()) {
+        const char c = j[i++];
+        if (c == '"') return true;
+        if (c != '\\') { out += c; continue; }
+        if (i >= j.size()) return false;
+        const char e = j[i++];
+        switch (e) {
+        case 'n': out += '\n'; break;
+        case 't': out += '\t'; break;
+        case 'r': out += '\r'; break;
+        case 'b': out += '\b'; break;
+        case 'f': out += '\f'; break;
+        case 'u': {
+            if (i + 4 > j.size()) return false;
+            const unsigned cp = (unsigned)strtoul(j.substr(i, 4).c_str(), nullptr, 16);
+            i += 4;
+            if (cp < 0x80) out += (char)cp;
+            else if (cp < 0x800) { out += (char)(0xC0 | (cp >> 6)); out += (char)(0x80 | (cp & 0x3F)); }
+            else { out += (char)(0xE0 | (cp >> 12)); out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F)); }
+            break;
+        }
+        default: out += e;
+        }
+    }
+    return false;
+}
+
+static bool skip_value(const std::string& j, size_t& i)
+{
+    skip_ws(j, i);
+    if (i >= j.size()) return false;
+    const char c = j[i];
+    if (c == '"') { std::string s; return parse_string(j, i, s); }
+    if (c == '{' || c == '[') {
+        int depth = 0;
+        while (i < j.size()) {
+            const char d = j[i];
+            if (d == '"') { std::string s; if (!parse_string(j, i, s)) return false; continue; }
+            if (d == '{' || d == '[') ++depth;
+            else if (d == '}' || d == ']') { --depth; if (depth == 0) { ++i; return true; } }
+            ++i;
+        }
+        return false;
+    }
+    while (i < j.size() && j[i] != ',' && j[i] != '}' && j[i] != ']') ++i;
+    return true;
+}
+
+std::string json_get(const std::string& j, const std::string& key, bool *found)
+{
+    if (found) *found = false;
+    size_t i = 0;
+    skip_ws(j, i);
+    if (i >= j.size() || j[i] != '{') return std::string();
+    ++i;
+    for (;;) {
+        skip_ws(j, i);
+        if (i >= j.size() || j[i] == '}') return std::string();
+        std::string k;
+        if (!parse_string(j, i, k)) return std::string();
+        skip_ws(j, i);
+        if (i >= j.size() || j[i] != ':') return std::string();
+        ++i;
+        skip_ws(j, i);
+        const size_t start = i;
+        if (k == key) {
+            if (found) *found = true;
+            if (i < j.size() && j[i] == '"') { std::string s; parse_string(j, i, s); return s; }
+            if (!skip_value(j, i)) return std::string();
+            std::string raw = j.substr(start, i - start);
+            while (!raw.empty() && (raw.back() == ' ' || raw.back() == '\n' || raw.back() == '\r')) raw.pop_back();
+            return raw;
+        }
+        if (!skip_value(j, i)) return std::string();
+        skip_ws(j, i);
+        if (i < j.size() && j[i] == ',') ++i;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// LuxLink
+// ---------------------------------------------------------------------------
+
+LuxLink::LuxLink() {}
+
+LuxLink::~LuxLink()
+{
+    stop_server();
+    close_shm();
+}
+
+std::string LuxLink::module_path()
+{
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)&LuxLink::module_path, &self);
+    wchar_t buf[MAX_PATH * 2];
+    const DWORD n = GetModuleFileNameW(self, buf, (DWORD)(sizeof(buf) / sizeof(buf[0])));
+    return narrow(std::wstring(buf, n));
+}
+
+// --- memoire partagee ------------------------------------------------------
+
+// Disposition du §3 du contrat.
+namespace shm {
+    const size_t HEADER = 64;
+    const size_t OFF_MAGIC = 0, OFF_W = 8, OFF_H = 12, OFF_CH = 16, OFF_FRONT = 20,
+                 OFF_FRAME = 24, OFF_SPP = 32, OFF_FLAGS = 36;
+}
+
+void LuxLink::close_shm()
+{
+    if (m_view) UnmapViewOfFile(m_view);
+    if (m_mapping) CloseHandle((HANDLE)m_mapping);
+    m_view = nullptr;
+    m_mapping = nullptr;
+    m_shm_size = 0;
+    m_shm_w = m_shm_h = 0;
+}
+
+bool LuxLink::create_shm(int width, int height, std::string& error)
+{
+    if (width <= 0 || height <= 0) { error = "taille d'image nulle"; return false; }
+    close_shm();
+    const size_t plane = (size_t)width * height * 4 * sizeof(float);
+    const size_t size = shm::HEADER + 2 * plane;
+    char name[96];
+    snprintf(name, sizeof(name), "ClarisseLux_%lu_%u_%llu", (unsigned long)GetCurrentProcessId(),
+             ++m_shm_counter, (unsigned long long)GetTickCount64());
+    // Le contrat nomme le mapping Local\<shm> ; Python l'ouvre par
+    // mmap.mmap(-1, taille, tagname=<shm>), qui tombe dans le meme espace de
+    // noms de session.
+    const std::wstring wname = widen(std::string("Local\\") + name);
+    HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                  (DWORD)((unsigned long long)size >> 32), (DWORD)(size & 0xFFFFFFFFu),
+                                  wname.c_str());
+    if (!h) { error = last_error_text("CreateFileMapping"); return false; }
+    void *view = MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, size);
+    if (!view) { error = last_error_text("MapViewOfFile"); CloseHandle(h); return false; }
+    m_mapping = h;
+    m_view = (unsigned char *)view;
+    m_shm_size = size;
+    m_shm_name = name;
+    m_shm_w = width;
+    m_shm_h = height;
+    memset(m_view, 0, shm::HEADER);
+    memcpy(m_view + shm::OFF_MAGIC, "LUXSHM01", 8);
+    const uint32_t w = (uint32_t)width, hh = (uint32_t)height, ch = 4;
+    memcpy(m_view + shm::OFF_W, &w, 4);
+    memcpy(m_view + shm::OFF_H, &hh, 4);
+    memcpy(m_view + shm::OFF_CH, &ch, 4);
+    return true;
+}
+
+unsigned long long LuxLink::peek_frame() const
+{
+    if (!m_view) return 0;
+    MemoryBarrier();
+    return *(volatile unsigned long long *)(m_view + shm::OFF_FRAME);
+}
+
+bool LuxLink::read_image(std::vector<float>& planar, int dw, int dh, bool flip,
+                         unsigned long long& frame, unsigned& spp, unsigned& flags) const
+{
+    frame = 0; spp = 0; flags = 0;
+    const size_t n = (size_t)dw * dh;
+    planar.assign(n * 4, 0.0f);
+    if (!m_view || dw <= 0 || dh <= 0) return false;
+    const int sw = m_shm_w, sh = m_shm_h;
+    const size_t splane = (size_t)sw * sh * 4;
+    // Protocole du §3 : lire frame, front, copier, relire frame ; recopier si
+    // le serveur a publie pendant la copie. Pas de verrou.
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        MemoryBarrier();
+        const unsigned long long f1 = *(volatile unsigned long long *)(m_view + shm::OFF_FRAME);
+        if (f1 == 0) return false;
+        MemoryBarrier();
+        const uint32_t front = *(volatile uint32_t *)(m_view + shm::OFF_FRONT) & 1u;
+        spp = *(volatile uint32_t *)(m_view + shm::OFF_SPP);
+        flags = *(volatile uint32_t *)(m_view + shm::OFF_FLAGS);
+        const float *src = (const float *)(m_view + shm::HEADER + front * splane * sizeof(float));
+        for (int y = 0; y < dh; ++y) {
+            int sy = (int)(((long long)y * sh) / dh);
+            if (flip) sy = sh - 1 - sy;
+            const float *row = src + (size_t)sy * sw * 4;
+            for (int x = 0; x < dw; ++x) {
+                const int sx = (sw == dw) ? x : (int)(((long long)x * sw) / dw);
+                const float *p = row + (size_t)sx * 4;
+                const size_t d = (size_t)y * dw + x;
+                planar[d] = p[0];
+                planar[n + d] = p[1];
+                planar[2 * n + d] = p[2];
+                planar[3 * n + d] = p[3];
+            }
+        }
+        MemoryBarrier();
+        const unsigned long long f2 = *(volatile unsigned long long *)(m_view + shm::OFF_FRAME);
+        frame = f1;
+        if (f2 == f1) return true;
+    }
+    return true;   // serveur tres rapide : on garde la derniere copie
+}
+
+// --- serveur ---------------------------------------------------------------
+
+static int pick_free_port()
+{
+    if (!winsock_ready()) return 0;
+    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (s == INVALID_SOCKET) return 0;
+    sockaddr_in a = {};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    a.sin_port = 0;
+    int port = 0;
+    if (bind(s, (sockaddr *)&a, sizeof(a)) == 0) {
+        int len = sizeof(a);
+        if (getsockname(s, (sockaddr *)&a, &len) == 0) port = ntohs(a.sin_port);
+    }
+    closesocket(s);
+    return port;
+}
+
+// Environnement du serveur : celui de Clarisse, MOINS toutes les variables
+// PYTHON* -- Clarisse y pose son Python 3.7 embarque (PYTHONHOME,
+// PYTHONPATH), qui empecheraient le Python 3.13 du serveur de demarrer.
+static std::wstring server_environment()
+{
+    std::wstring block;
+    wchar_t *env = GetEnvironmentStringsW();
+    if (env) {
+        for (const wchar_t *p = env; *p; p += wcslen(p) + 1) {
+            if (_wcsnicmp(p, L"PYTHON", 6) == 0) continue;
+            block.append(p);
+            block.push_back(L'\0');
+        }
+        FreeEnvironmentStringsW(env);
+    }
+    block.append(L"PYTHONUNBUFFERED=1"); block.push_back(L'\0');
+    block.append(L"PYTHONIOENCODING=utf-8"); block.push_back(L'\0');
+    block.push_back(L'\0');
+    return block;
+}
+
+bool LuxLink::start_server(const std::string& python, const std::string& script,
+                           const std::string& log_path, std::string& error)
+{
+    stop_server();
+    if (!winsock_ready()) { error = "WSAStartup a echoue"; return false; }
+    if (m_shm_name.empty()) { error = "memoire partagee absente"; return false; }
+    if (GetFileAttributesW(widen(python).c_str()) == INVALID_FILE_ATTRIBUTES) {
+        error = "interpreteur introuvable : " + python;
+        return false;
+    }
+    if (GetFileAttributesW(widen(script).c_str()) == INVALID_FILE_ATTRIBUTES) {
+        error = "script serveur introuvable : " + script;
+        return false;
+    }
+    m_port = pick_free_port();
+    if (m_port <= 0) { error = "aucun port TCP libre"; return false; }
+
+    // Sorties du serveur dans un fichier : seul temoin si Python meurt avant
+    // d'avoir pu parler sur la socket.
+    SECURITY_ATTRIBUTES sa = { sizeof(sa), nullptr, TRUE };
+    HANDLE logf = CreateFileW(widen(log_path).c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (logf == INVALID_HANDLE_VALUE) logf = nullptr;
+
+    char args[64];
+    snprintf(args, sizeof(args), " --port %d --shm ", m_port);
+    std::wstring cmd = L"\"" + widen(python) + L"\" \"" + widen(script) + L"\"" + widen(args) + widen(m_shm_name);
+    std::wstring env = server_environment();
+
+    // N'heriter QUE du fichier de journal, pas de tous les handles
+    // heritables de clarisse.exe.
+    STARTUPINFOEXW si = {};
+    si.StartupInfo.cb = sizeof(si);
+    SIZE_T attr_size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attr_size);
+    std::vector<char> attr_buf(attr_size);
+    LPPROC_THREAD_ATTRIBUTE_LIST attrs = (LPPROC_THREAD_ATTRIBUTE_LIST)attr_buf.data();
+    bool have_attrs = false;
+    if (logf && InitializeProcThreadAttributeList(attrs, 1, 0, &attr_size)) {
+        have_attrs = UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                               &logf, sizeof(HANDLE), nullptr, nullptr) != 0;
+        if (have_attrs) si.lpAttributeList = attrs;
+    }
+    if (logf) {
+        si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        si.StartupInfo.hStdOutput = logf;
+        si.StartupInfo.hStdError = logf;
+        si.StartupInfo.hStdInput = nullptr;
+    }
+    PROCESS_INFORMATION pi = {};
+    std::vector<wchar_t> cmdline(cmd.begin(), cmd.end());
+    cmdline.push_back(L'\0');
+    const DWORD flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
+                      | (have_attrs ? EXTENDED_STARTUPINFO_PRESENT : 0);
+    const BOOL ok = CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr,
+                                   logf && have_attrs ? TRUE : FALSE, flags,
+                                   (LPVOID)env.c_str(), nullptr, &si.StartupInfo, &pi);
+    if (have_attrs) DeleteProcThreadAttributeList(attrs);
+    if (!ok) {
+        error = last_error_text("CreateProcess");
+        if (logf) CloseHandle(logf);
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    m_process = pi.hProcess;
+    m_pid = pi.dwProcessId;
+    m_log_file = logf;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_status = LuxStatus();
+        m_status.process_alive = true;
+        m_outbox.clear();
+    }
+    m_quit = false;
+    m_thread = std::thread(&LuxLink::io_loop, this);
+    return true;
+}
+
+void LuxLink::stop_server()
+{
+    if (m_process) {
+        bool connected;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            connected = m_status.connected;
+        }
+        if (connected) {
+            send("{\"op\":\"quit\"}");
+            // Une seconde pour fermer proprement (le serveur s'arrete aussi
+            // tout seul quand la connexion se ferme).
+            WaitForSingleObject((HANDLE)m_process, 1000);
+        }
+    }
+    m_quit = true;
+    m_cv.notify_all();
+    if (m_thread.joinable()) m_thread.join();
+    if (m_process) {
+        // Par handle, jamais par nom : c'est NOTRE processus.
+        if (WaitForSingleObject((HANDLE)m_process, 0) == WAIT_TIMEOUT) {
+            TerminateProcess((HANDLE)m_process, 1);
+            WaitForSingleObject((HANDLE)m_process, 2000);
+        }
+        CloseHandle((HANDLE)m_process);
+        m_process = nullptr;
+    }
+    if (m_log_file) { CloseHandle((HANDLE)m_log_file); m_log_file = nullptr; }
+    m_pid = 0;
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_status.process_alive = false;
+    m_status.connected = false;
+}
+
+void LuxLink::send(const std::string& header, const std::vector<char>& payload)
+{
+    std::vector<char> frame;
+    frame.reserve(8 + header.size() + payload.size());
+    put_u32(frame, (uint32_t)header.size());
+    put_u32(frame, (uint32_t)payload.size());
+    frame.insert(frame.end(), header.begin(), header.end());
+    frame.insert(frame.end(), payload.begin(), payload.end());
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_outbox.push_back(std::move(frame));
+    }
+    m_cv.notify_all();
+}
+
+LuxStatus LuxLink::status() const
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    LuxStatus s = m_status;
+    if (m_process) s.process_alive = WaitForSingleObject((HANDLE)m_process, 0) == WAIT_TIMEOUT;
+    return s;
+}
+
+std::vector<std::string> LuxLink::drain_messages()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    std::vector<std::string> out;
+    out.swap(m_messages);
+    return out;
+}
+
+void LuxLink::push_message(const std::string& line)
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_messages.size() < 1000) m_messages.push_back(line);
+}
+
+void LuxLink::handle_incoming(const std::string& h)
+{
+    const std::string op = json_get(h, "op");
+    if (op == "hello_ok") {
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_status.hello_ok = true;
+            m_status.luxcore_version = json_get(h, "luxcore");
+            m_status.devices = json_get(h, "devices");
+        }
+        push_message("serveur pret : luxcore " + json_get(h, "luxcore") + ", devices " + json_get(h, "devices"));
+    } else if (op == "status") {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_status.state = json_get(h, "state");
+        m_status.spp = strtoull(json_get(h, "spp").c_str(), nullptr, 10);
+        m_status.samples_per_sec = atof(json_get(h, "samples_per_sec").c_str());
+        m_status.elapsed = atof(json_get(h, "elapsed").c_str());
+        m_status.frame = strtoull(json_get(h, "frame").c_str(), nullptr, 10);
+    } else if (op == "log") {
+        push_message("serveur [" + json_get(h, "level") + "] " + json_get(h, "msg"));
+    } else if (op == "error") {
+        bool has_failed = false;
+        std::string bad = json_get(h, "failed_op", &has_failed);
+        const std::string text = json_get(h, "msg") + " (op " + (has_failed ? bad : std::string("?")) + ")";
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_status.last_error = text;
+        }
+        push_message("serveur ERREUR : " + text);
+    } else {
+        push_message("message inconnu du serveur : " + h.substr(0, 200));
+    }
+}
+
+void LuxLink::io_loop()
+{
+    SOCKET s = INVALID_SOCKET;
+    const auto start = std::chrono::steady_clock::now();
+    std::string inbuf;
+    std::string failure;
+    while (!m_quit) {
+        if (s == INVALID_SOCKET) {
+            DWORD code = 0;
+            if (m_process && WaitForSingleObject((HANDLE)m_process, 0) != WAIT_TIMEOUT) {
+                GetExitCodeProcess((HANDLE)m_process, &code);
+                char b[160];
+                snprintf(b, sizeof(b), "le serveur s'est termine (code %lu) avant d'accepter la connexion", (unsigned long)code);
+                failure = b;
+                break;
+            }
+            if (std::chrono::steady_clock::now() - start > std::chrono::seconds(90)) {
+                failure = "le serveur n'a pas ouvert son port en 90 s";
+                break;
+            }
+            SOCKET c = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+            sockaddr_in a = {};
+            a.sin_family = AF_INET;
+            a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            a.sin_port = htons((u_short)m_port);
+            if (c != INVALID_SOCKET && connect(c, (sockaddr *)&a, sizeof(a)) == 0) {
+                BOOL nodelay = TRUE;
+                setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *)&nodelay, sizeof(nodelay));
+                s = c;
+                {
+                    std::lock_guard<std::mutex> lock(m_mutex);
+                    m_status.connected = true;
+                }
+                char b[96];
+                snprintf(b, sizeof(b), "connecte au serveur sur 127.0.0.1:%d", m_port);
+                push_message(b);
+                continue;
+            }
+            if (c != INVALID_SOCKET) closesocket(c);
+            std::unique_lock<std::mutex> lock(m_mutex);
+            m_cv.wait_for(lock, std::chrono::milliseconds(100), [&] { return m_quit.load(); });
+            continue;
+        }
+
+        // Envoyer ce qui attend.
+        std::deque<std::vector<char>> out;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            out.swap(m_outbox);
+        }
+        bool broken = false;
+        for (const std::vector<char>& f : out) {
+            size_t sent = 0;
+            while (sent < f.size()) {
+                const int chunk = (int)std::min<size_t>(f.size() - sent, 1 << 20);
+                const int r = ::send(s, f.data() + sent, chunk, 0);
+                if (r <= 0) { broken = true; break; }
+                sent += (size_t)r;
+            }
+            if (broken) break;
+        }
+        if (broken) { failure = "envoi impossible : connexion rompue"; break; }
+
+        // Lire ce qui arrive (10 ms au plus, pour revenir vite a la file).
+        fd_set rd;
+        FD_ZERO(&rd);
+        FD_SET(s, &rd);
+        timeval tv = { 0, 10000 };
+        const int ready = select(0, &rd, nullptr, nullptr, &tv);
+        if (ready > 0) {
+            char buf[65536];
+            const int r = recv(s, buf, sizeof(buf), 0);
+            if (r <= 0) { failure = "le serveur a ferme la connexion"; break; }
+            inbuf.append(buf, (size_t)r);
+            while (inbuf.size() >= 8) {
+                const uint32_t hl = get_u32(inbuf.data()), pl = get_u32(inbuf.data() + 4);
+                if (inbuf.size() < 8ull + hl + pl) break;
+                handle_incoming(inbuf.substr(8, hl));
+                inbuf.erase(0, 8ull + hl + pl);
+            }
+        } else if (ready < 0) {
+            failure = "select a echoue";
+            break;
+        }
+    }
+    if (s != INVALID_SOCKET) {
+        // Laisser partir ce qui reste (le `quit` de stop_server).
+        std::deque<std::vector<char>> out;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            out.swap(m_outbox);
+        }
+        for (const std::vector<char>& f : out) ::send(s, f.data(), (int)f.size(), 0);
+        shutdown(s, SD_SEND);
+        closesocket(s);
+    }
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_status.connected = false;
+        if (!failure.empty()) m_status.failure = failure;
+    }
+    if (!failure.empty() && !m_quit) push_message("lien coupe : " + failure);
+}

@@ -1,0 +1,299 @@
+# `LayerLux` — le client Clarisse du pont LuxCore
+
+2026-12-02. Node Clarisse qui rend la scène par LuxCoreRender (GPU) et
+l'affiche, en interactif, dans l'Image View. Conforme au contrat
+`docs/contrat-pont-luxcore.md` v1 ; précisions demandées dans
+`docs/contract-changes.md`. Part de la sonde `LayerProbe`
+(`docs/rendu-interactif.md`), dont il garde la base `LayerScene` et la voie 1.
+
+Code : `native/luxcore_layer/` · banc : `native/tests/luxcore_layer_run.py`
+(+ `luxcore_layer_check.py`, `luxcore_layer_fake_server.py`) · scène pour
+Clarisse ouvert : `native/tests/luxcore_layer_make_scene.py`.
+
+---
+
+## 0. Verdict
+
+| | Statut |
+|---|---|
+| Compile, se charge, se crée dans une image | **prouvé** (cnode) |
+| Lance le serveur, mémoire partagée, connexion TCP, `hello`/`hello_ok` | **prouvé** (faux et vrai serveur) |
+| Export complet conforme au contrat (polymeshes, normales, UV, caméra, lumières) | **prouvé** (faux serveur : chaque message validé) |
+| Le **minimum** à chaque changement : `xform` seul, `mesh` seul, `camera`, `light`, `delete`, `render` | **prouvé** (faux serveur, 7 changements) |
+| `get_image` rend l'image publiée, au pixel près, **sans retournement** | **prouvé** (faux serveur : haut rouge, fond (0.25, 0.5, 0.75)) |
+| L'image se rafraîchit seule (minuteur, voie 1) | **prouvé** (cnode : 5 à 9 resalissures en 3 s) |
+| Changement de résolution (nouveau mapping + `hello`) | **prouvé** |
+| Destruction du layer → `quit`, serveur terminé par handle | **prouvé** (PID absent ensuite) |
+| **Vraie image LuxCore** (RTX 3090) obtenue par `get_image` | **prouvé** dans cnode, §3 |
+| Avec le vrai serveur, un **déplacement se voit** : spp qui retombe, image qui change 20× plus que le bruit, au bon endroit | **prouvé** (`--real`, 10 verdicts, §3) |
+| Soleil et lampe **contribuent** chacun (éteindre l'un change l'image) | **prouvé** (`--real`) |
+| `cone_angle` du spot : angle total Clarisse → demi-angle envoyé | **prouvé** (faux serveur : 40 → 20) |
+| Images débruitées du vrai serveur sous 8 spp | corrigé côté serveur depuis (plus vu au 2e passage) |
+| Affichage dans l'Image View de Clarisse ouvert | **à essayer** par Romain, §5 |
+
+---
+
+## 1. Construction
+
+```
+python build.py luxcore_layer           # -> native/build/luxcore_layer.dll
+python tests/luxcore_layer_run.py       # banc, faux serveur : 25 verdicts
+python tests/luxcore_layer_run.py --real  # vrai serveur luxcore/server/lux_server.py
+```
+
+`build.py` n'est pas modifié : `ws2_32.lib` est demandé par
+`#pragma comment(lib, ...)` dans `lux_link.cpp`.
+
+Trois fichiers :
+
+| | |
+|---|---|
+| `luxcore_layer.cid` | classe `LayerLux` (base `LayerScene`) : `render_mode` (Interactif/Final), `caustics`, `halt_spp`, `server_python`, `server_state` (lecture seule), `log_messages` |
+| `luxcore_layer.cpp` | le module : lecture de la scène, différences, messages, `cb_get_image`, minuteur |
+| `lux_link.h/.cpp` | le côté système, **seul à inclure `<windows.h>`** : `CreateProcess`, socket, mémoire partagée, fil d'entrées-sorties, JSON minimal |
+
+### Fonctionnement
+
+- **Premier `get_image`** (fil d'évaluation) : crée le mapping
+  `Local\ClarisseLux_<pid>_<n>_<tick>` (en-tête `LUXSHM01`), choisit un port
+  libre, lance `"<server_python>" "<dépôt>\luxcore\server\lux_server.py" --port
+  <p> --shm <nom>`. Le dépôt est déduit de la DLL (`native\build\..\..`). Le
+  processus hérite de l'environnement de Clarisse **moins toutes les
+  variables `PYTHON*`** (le Python 3.7 de Clarisse casserait le 3.13), et
+  seulement du handle de son journal (`%APPDATA%\Isotropix\Clarisse\luxcore_server.log`).
+- Un **fil d'entrées-sorties** se connecte dès que le serveur écoute (90 s
+  max), vide la file des messages, lit `hello_ok`/`status`/`log`/`error`.
+  `get_image` ne bloque donc jamais sur le réseau : il empile et rend
+  l'image courante.
+- Envoi : `hello`, `begin`, `mesh`…, `camera`, `light`…, `end`, `render`.
+- **Changements** : `on_attribute_change` accumule la salissure reçue sur
+  `__geometries__`, `__lights__`, `active_camera` (et marque les réglages
+  du layer) puis appelle `dirty_layer(true)`. Au `get_image` suivant, la scène
+  est relue et **comparée** à l'état précédent :
+  - salissure de **mouvement seule** (`DIRTINESS_MOTION`) → seules les
+    matrices sont comparées, un `xform` par objet déplacé, aucune géométrie
+    relue ;
+  - autre salissure → chaque polymesh est relue et empreintée (FNV-1a de la
+    charge) ; `mesh` si l'empreinte change, `xform` si seule la matrice
+    change, rien sinon ;
+  - objet disparu (ou `unseen_by_renderer`) → `delete` ; lumière : `light`
+    complet si son message change ; caméra : `camera` si son message change ;
+  - réglages → `render` si le message change ; `server_python` → relance.
+- **Affichage (voie 1)** : le minuteur (50 ms, fil principal) lit le n° de
+  `frame` de la mémoire partagée ; s'il a changé, `dirty_layer(true)` +
+  `propagate_dirtiness(DIRTINESS_IMAGE)` ; l'Image View redemande l'image et
+  `get_image` copie le tampon `front` (double tampon du §3, relecture de
+  `frame`) en plans R, G, B, A. **Aucun `update_region`.**
+- **Éditions en attente** : les messages ne partent que depuis `get_image`
+  (fil d'évaluation, là où la géométrie se lit). Tant qu'une salissure de
+  scène ou de réglage attend, le minuteur resalit l'image (au plus toutes les
+  200 ms) pour forcer ce `get_image`. Sans cela, mesuré au banc `--real` du
+  2026-12-02 : le `xform` d'un déplacement n'est parti que 4 s plus tard,
+  quand le script a redemandé l'image, et le serveur a été arrêté avant de
+  l'appliquer.
+- **Destruction** : `quit`, une seconde de grâce, puis `TerminateProcess` sur
+  le handle du processus lancé.
+- `server_state` : mis à jour par le minuteur au plus 4 fois/s, par exemple
+  « rendering, 476 spp, 19.1 Ms/s, 0.4 s, image 1 ».
+- Journal : fenêtre Log + `%APPDATA%\Isotropix\Clarisse\luxcore_layer.log`
+  (vidé ligne à ligne).
+
+### Lecture de la scène (v1)
+
+- **Polymeshes** seulement (`GeometryPolysphere`, `Polygrid`, `Polybox`,
+  `Polyfile`, Alembic/USD mesh…) ; une `GeometrySphere` primitive est ignorée
+  avec un avertissement. Points en espace objet + matrice objet→monde.
+  Polygones triangulés en éventail (un n-gone concave serait mal découpé).
+- **UV et normales** : première carte de chaque. Clarisse les donne par coin
+  de polygone (mesuré : « par coin, indexées ») ; le contrat les veut par
+  sommet, donc les sommets sont dédoublés aux coutures, et seulement là
+  (polysphère 151 points → 151 sommets avec UV et normales).
+- **Caméra** : `field_of_view` de `CameraPerspective` est **vertical** (doc
+  de référence) ; envoyé : `2·atan(tan(v/2)·largeur/hauteur)`.
+  `CameraPerspectiveAdvanced` : `horizontal_field_of_view` direct.
+- **Lumières physiques** (classes et attributs relevés dans cnode) :
+  `LightPhysicalSphere`/`Point` → `point`, `Spot` → `spot`, `Distant` →
+  `distant`, `Plane` → `area`, `Environment` → `env`. Les autres
+  (`Cylinder`, `Ambient`, `Geometry`) sont ignorées avec un avertissement.
+  `enable` faux → supprimée. Détail des champs : `contract-changes.md` §4.
+- **Matériaux** : `null` partout (gris mat côté serveur). Rien dans le client
+  ne suppose la forme des futurs `material`/`texture`.
+
+---
+
+## 2. API du SDK utilisées (fichier:ligne, `J:\Clarisse-SDK\include\`)
+
+| Appel | Où |
+|---|---|
+| `cb_get_image` | `module/module_layer.h:44-45` |
+| `ModuleLayer::get_width/get_height` | `module/module_layer.h:65-67` |
+| `ModuleLayer::dirty_layer` | `module/module_layer.h:115` |
+| `ModuleLayerScene`, `on_attribute_change` | `module/module_layer_scene.h:12, 93` |
+| `OfObject::propagate_dirtiness` | `of/of_object.h:224` |
+| `OfObject::get_module<T>` | `of/of_object.h:209` |
+| `OfObject::is_kindof(CoreString)`, `get_class_name` | `of/of_object.h:65, 68` |
+| `OfModule::get_application` | `of/of_module.h:57` |
+| `AppBase::add_timer / repeat_timer / remove_timer` | `app_base/app_base.h:329-331` |
+| `ModuleGroup::get_objects(CoreArray<OfObject*>&)` | `module/module_group.h:84` |
+| `ModuleSceneItem::get_global_matrix` | `module/module_scene_item.h:194` |
+| `ModuleGeometry::get_geometry` | `module/module_geometry.h:189` |
+| `PolyMesh::get_point_cloud`, `get_uv_map_count`, `get_polygon_uv_map_data`, `get_normal_map_count`, `get_polygon_normal_map_data` | `poly/poly_mesh.h:97, 44, 53, 75, 84` (appels **qualifiés** `mesh.PolyMesh::f()`, sans vtable) |
+| `PolyMesh::get_polygon_vertex_indices / _count` | `poly/poly_mesh.h:200, 205` |
+| `GeometryPointCloud::get_point_count / get_position` | `geometry/geometry_point_cloud.h:68, 288` |
+| `GMathMatrix4x4::get_item`, `multiply(vec)` | `gmath/gmath_matrix4x4.h:930, 614-620` |
+| `OfAttr::get_texture` (env), `set_string` (`server_state`) | `of/of_attr.h:1924, 1014` |
+| `ImageCanvas(w, h, 4)`, `get_image` | `image/image_canvas.h:37, 169` |
+| `ImageMap::fill_from_buffer_rgba` | `image/image_map.h:256` |
+| Dirtiness (`MOTION = 0x7`, `GEOMETRY = 0x600`, `IMAGE = 0x800`) | `of/of_attr.h:259-292` |
+
+**Mesuré au passage** : le groupe par défaut `__lights__` contient tous les
+objets du contexte (caméra et géométries aussi) : le client filtre sur
+`is_kindof("Light")`.
+
+---
+
+## 3. Ce qui est prouvé dans cnode
+
+### Avec le faux serveur — `luxcore_layer_run.py` : **24 verdicts, 0 échec**
+
+Le faux serveur (Python, bibliothèque standard) est lancé **par le layer
+lui-même** (`CLARISSE_LUX_SERVER_SCRIPT`), valide chaque message contre le
+contrat (champs, matrice, tableaux, cohérence des indices, lots begin/end),
+le journalise, et publie une image unie dont le quart haut est rouge.
+
+```
+export : hello, begin, mesh ball (151 sommets, 224 tri, normales, uvs), mesh floor,
+         camera (fov h 73.0581 = attendu), light lamp (point), light sun (distant), end, render
+sphere deplacee        -> begin, xform ball, end         (salissure 0x1, 0.24 ms)
+sphere spans = 12      -> begin, mesh ball, end          (167 sommets, 264 tri)
+camera deplacee        -> begin, camera, end
+intensite lumiere      -> begin, light lamp, end
+sol supprime           -> begin, delete floor, end
+caustiques             -> render (caustics true)
+mode final 64 spp      -> render (final, halt_spp 64)
+resolution 200x100     -> hello (nouveau shm), render
+destruction            -> quit, processus termine
+image : haut [1, 0, 0, 1], milieu [0.25, 0.5, 0.75, 1]   (lux_fake.exr)
+```
+
+La GeometrySphere primitive est ignorée ; aucun message non conforme.
+
+### Avec le vrai serveur — `luxcore_layer_run.py --real`
+
+**10 verdicts, 0 échec** (2e version du banc, 2026-12-02). Scène : polysphère,
+polygrid 10×10, lampe sphère (intensité 30), soleil, 320×180. Chaque étape est
+une édition, puis le banc attend que le spp **retombe** (le rendu repart de
+zéro) puis reconverge au-delà de 64 spp, et écrit l'image. Le lanceur compare
+les images (RMSE normalisé, couleur seule) à une **référence de bruit** : deux
+images de la même scène à des spp différents.
+
+```
+serveur pret : luxcore 2.11.2, devices [RTX 3090 OPENCL_GPU, RTX 3090 CUDA_GPU]
+deplacement sphere X = 1.5    : spp 276 -> 39 -> 84, en 1,0 s
+soleil eteint                 : spp 128 ->  0 -> 81, en 1,1 s
+soleil rallume, lampe eteinte : spp 128 -> 18 -> 64, en 0,8 s
+RMSE : bruit 0.00038, deplacement 0.00863, sans soleil 0.00646, sans lampe 0.00659
+difference du deplacement : barycentre colonne 211 sur 320 (a droite du centre)
+```
+
+Planche regardée : `native/build/luxcore_layer_out/real_planche.png` (×25
+d'exposition) — en haut avant/après déplacement, sphère et ombres passées à
+droite ; en bas sans soleil (lampe seule, ombre vers la gauche, décroissance
+visible) et sans lampe (soleil seul, ombre presque à la verticale). Images
+débruitées sans défaut à ce passage (le serveur a corrigé les très bas spp).
+
+**L'éclairage du premier essai** (« sphère sombre sur sol clair ») était normal
+pour la scène : la `LightPhysicalDistant` créée par script a déjà une
+rotation par défaut ; avec −45° en X elle éclaire vers le bas **en
+s'éloignant de la caméra**, donc la face visible de la sphère est à l'ombre
+sur un sol éclairé. La lampe aux valeurs par défaut (1 nit, rayon 5 mm) y
+contribuait environ 40 fois moins que le soleil : présente mais invisible.
+
+### Pièges rencontrés
+
+1. Le minuteur peut resalir l'image pendant qu'un script attend qu'elle soit
+   « propre » : une boucle `while is_image_dirty: wait_for_events` sans
+   recalcul ne finit jamais. Le banc recalcule tant qu'elle est sale, borné.
+2. `ix.save_image(…, "x.exr")` écrit `x.exr.exr`, avec plus de 4 canaux :
+   relire par `iconvert` (sdk-clarisse.md §14).
+3. Ordre des lignes : ligne 0 du tampon = haut de l'EXR écrit par Clarisse.
+   **Pas de retournement** (`FLIP_ROWS = false`), mesuré au pixel.
+
+---
+
+## 4. Ce qui ne peut se vérifier qu'en interactif
+
+- Que l'Image View redemande l'image à chaque resalissure (prouvé pour la
+  sonde le 2026-12-02, même mécanisme ; à reconfirmer ici).
+- Que `server_state` (écrit par `set_string` depuis le minuteur) se met à
+  jour dans l'Attribute Editor sans effet secondaire (historique d'annulation).
+- Coût d'une relecture complète des polymeshes à chaque édition non-mouvement
+  sur une grosse scène (v1 empreinte tout ; le mouvement seul ne relit rien).
+
+---
+
+## 5. Procédure d'essai pour Romain, dans Clarisse ouvert
+
+**Avant tout : enregistrer la scène en cours.**
+
+1. **Relancer Clarisse** (une classe neuve n'est pas chargée à chaud). Le
+   chargement de `native\build` est automatique.
+   Contrôle : la dernière ligne de
+   `%APPDATA%\Isotropix\Clarisse\clarisse_add.log` cite `luxcore_layer.dll`.
+2. Ouvrir le **Script Editor**, **ouvrir** le fichier
+   `C:\Users\Anon\Desktop\ClarisseAdd\native\tests\luxcore_layer_make_scene.py`,
+   puis **l'exécuter** (Run). Rien à taper. Il crée `lux_camera`, `lux_ball`
+   (polysphère), `lux_floor`, `lux_lamp` et `lux_image` (960×540) avec un
+   layer `LayerLux`. Le log dit « LayerLux : scène d'essai prête ».
+3. Afficher **`lux_image` dans l'Image View**, ouvrir la fenêtre **Log**.
+
+**Si ça marche** : après 2 à 5 s (démarrage de Python + LuxCore), l'image
+apparaît et s'affine seule ; l'attribut **Server State** du layer
+(`lux_image` → layer `layer_lux`, groupe *luxcore*) affiche « rendering,
+N spp, … ». La sphère est **grise mate** : les matériaux (verre compris) ne
+sont pas traduits en v1. Déplacer `lux_ball` : le log dit « mise à jour
+(salissure 0x1) : 1 message(s) » et l'image repart.
+
+**Si ça échoue**, noter :
+- Server State reste « démarrage du serveur… » puis « lien coupé » → lire
+  `%APPDATA%\Isotropix\Clarisse\luxcore_server.log` (sortie du serveur) ;
+- l'image reste noire mais Server State avance → la vue ne redemande pas ;
+- l'image devient du bruit blanc en blocs juste après un déplacement → défaut
+  du débruiteur à très bas spp (§6), côté serveur, normalement corrigé ;
+- Clarisse plante → dernière ligne de `luxcore_layer.log`.
+
+Supprimer `lux_image` arrête le serveur (son processus `python.exe`
+disparaît).
+
+---
+
+## 6. Risques et écarts
+
+- **Calibrage des intensités non vérifié** : le client envoie
+  `intensity × 2^exposure` tel quel comme gain LuxCore. Or Clarisse exprime la
+  lampe sphère en **nits** (luminance, `intensity_unit` = Nit) sur une sphère
+  de `radius` (5 mm par défaut) : physiquement, l'intensité équivalente serait
+  L·π·r², soit 10⁴ fois moins que ce qui est envoyé. Et le sol éclairé par le
+  soleil seul à intensité 1 vaut 0,0107 (mesuré), là où un sol lambertien sous
+  un éclairement de 1 incliné de 45° donnerait 0,04 à 0,11 selon l'albédo du
+  gris par défaut : 4 à 10 fois trop sombre. Les **rapports** entre lumières et la géométrie sont
+  justes ; les **niveaux absolus** demandent un rendu de référence Clarisse
+  (Layer 3D dans cnode) de la même scène pour se caler. Suite proposée.
+- **`cone_angle`** du spot : la doc de référence le décrit comme « the field
+  angle of the outgoing beam » (`LightPhysicalSpot.html`), c'est-à-dire
+  l'angle **total** du faisceau. Le client envoie donc `cone_deg =
+  cone_angle / 2` (demi-angle LuxCore, attendu par le serveur). Lecture de la
+  doc, pas encore confrontée à un rendu Clarisse.
+- **Débruitage** : au premier passage, les images débruitées sous 8 spp
+  étaient fausses (valeurs ~10⁹, alpha nul par blocs) ; le serveur ne les
+  débruite plus (`contract-changes.md`, session serveur §3). Plus vu ensuite.
+- **Pas de verre en v1** : la scène d'essai demandée (« sphère de verre »)
+  ne peut être que grise tant que les matériaux v2 n'existent pas.
+- **Fov vertical** de `CameraPerspective` : tiré de la doc de référence et
+  cohérent avec l'image LuxCore ; pas encore comparé pixel à pixel à un rendu
+  Clarisse. Idem pour le sens −Z des lumières `area`.
+- **Primitives non polymesh** (`GeometrySphere`, `GeometryBox`…) ignorées.
+- Le premier export a pris jusqu'à 1,6 s dans le fil d'évaluation (première
+  construction des géométries par Clarisse) ; les mises à jour < 1 ms.
+- Un serveur qui meurt n'est pas relancé tout seul : changer
+  `server_python` le relance.

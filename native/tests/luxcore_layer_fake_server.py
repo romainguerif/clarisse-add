@@ -1,0 +1,313 @@
+# -*- coding: utf-8 -*-
+"""Faux serveur LuxCore pour le banc du layer LayerLux.
+
+    python luxcore_layer_fake_server.py --port <p> --shm <nom>
+
+Lance par le layer lui-meme (CreateProcess) quand CLARISSE_LUX_SERVER_SCRIPT
+designe ce fichier. Bibliotheque standard seulement (Python 3.13 ou autre).
+
+Ce qu'il fait, selon docs/contrat-pont-luxcore.md v1 :
+  - ecoute 127.0.0.1:<port>, accepte UNE connexion ;
+  - lit les messages encadres, VERIFIE chacun contre le contrat et le journalise
+    (une ligne JSON par message) dans CLARISSE_LUX_FAKE_LOG ;
+  - repond `hello_ok` a `hello`, `error` a un message non conforme ;
+  - apres `render` ou `end`, publie dans la memoire partagee 12 images unies
+    (une toutes les 100 ms) avec le protocole double tampon du §3, et un
+    `status` a chaque image.
+
+L'image publiee : fond (0.25, 0.5, 0.75, 1), et le QUART HAUT de l'image en
+(1, 0, 0, 1) -- pour verifier l'ordre des lignes cote Clarisse.
+"""
+import argparse
+import array
+import json
+import mmap
+import os
+import socket
+import struct
+import sys
+import threading
+import time
+
+LOG = os.environ.get("CLARISSE_LUX_FAKE_LOG", "")
+BACKGROUND = (0.25, 0.5, 0.75, 1.0)
+TOP = (1.0, 0.0, 0.0, 1.0)
+HEADER = 64
+
+log_lock = threading.Lock()
+send_lock = threading.Lock()
+
+
+def journal(entry):
+    entry["t"] = round(time.time(), 3)
+    line = json.dumps(entry, sort_keys=True)
+    if LOG:
+        with log_lock:
+            with open(LOG, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+
+
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def check_matrix(h, errs, key="matrix"):
+    m = h.get(key)
+    if not (isinstance(m, list) and len(m) == 16 and all(is_num(x) for x in m)):
+        errs.append("%s : 16 nombres attendus" % key)
+        return
+    # Contrat : lignes de get_item, translation en (i,3) ; derniere ligne 0 0 0 1.
+    if abs(m[12]) + abs(m[13]) + abs(m[14]) > 1e-9 or abs(m[15] - 1.0) > 1e-9:
+        errs.append("%s : derniere ligne != 0 0 0 1 (translation mal placee ?)" % key)
+
+
+def check_arrays(h, payload, errs):
+    arrays = h.get("arrays")
+    if not isinstance(arrays, list):
+        errs.append("arrays absent")
+        return {}
+    out = {}
+    off = 0
+    for a in arrays:
+        name, dtype, count = a.get("name"), a.get("dtype"), a.get("count")
+        if dtype not in ("f32", "u32") or not isinstance(count, int) or count < 0:
+            errs.append("tableau mal decrit : %r" % a)
+            return {}
+        n = count * 4
+        if off + n > len(payload):
+            errs.append("charge trop courte pour %s" % name)
+            return {}
+        out[name] = array.array("f" if dtype == "f32" else "I", payload[off:off + n])
+        off += n
+    if off != len(payload):
+        errs.append("charge de %d octets, tableaux %d" % (len(payload), off))
+    return out
+
+
+def check_geometry(arrs, errs):
+    pts = arrs.get("points")
+    tri = arrs.get("triangles")
+    if pts is None or tri is None:
+        errs.append("points ou triangles absents")
+        return
+    if len(pts) % 3 or len(tri) % 3:
+        errs.append("points/triangles pas multiples de 3")
+        return
+    nv = len(pts) // 3
+    if tri and max(tri) >= nv:
+        errs.append("indice de triangle %d >= %d sommets" % (max(tri), nv))
+    if "normals" in arrs and len(arrs["normals"]) != 3 * nv:
+        errs.append("normals : %d valeurs pour %d sommets" % (len(arrs["normals"]), nv))
+    if "uvs" in arrs and len(arrs["uvs"]) != 2 * nv:
+        errs.append("uvs : %d valeurs pour %d sommets" % (len(arrs["uvs"]), nv))
+
+
+def validate(h, payload, state):
+    errs = []
+    op = h.get("op")
+    info = {}
+    if op == "hello":
+        if h.get("version") != 1:
+            errs.append("version != 1")
+        if not (isinstance(h.get("width"), int) and h["width"] > 0 and isinstance(h.get("height"), int) and h["height"] > 0):
+            errs.append("width/height")
+        if "shm" in h and not isinstance(h["shm"], str):
+            errs.append("shm pas une chaine")
+    elif op == "begin":
+        if state["open"]:
+            errs.append("begin dans un lot deja ouvert")
+        state["open"] = True
+    elif op == "end":
+        if not state["open"]:
+            errs.append("end sans begin")
+        state["open"] = False
+    elif op in ("mesh", "xform", "delete", "camera", "light"):
+        if not state["open"]:
+            errs.append("%s hors d'un lot begin/end" % op)
+        if op != "camera" and not isinstance(h.get("id"), str):
+            errs.append("id absent")
+        if op in ("mesh", "xform", "camera", "light"):
+            check_matrix(h, errs)
+        if op == "mesh":
+            if "material" not in h or not (h["material"] is None or isinstance(h["material"], str)):
+                errs.append("material doit etre present (null ou id)")
+            arrs = check_arrays(h, payload, errs)
+            check_geometry(arrs, errs)
+            if "points" in arrs:
+                info["vertices"] = len(arrs["points"]) // 3
+                info["triangles"] = len(arrs.get("triangles", [])) // 3
+                info["normals"] = "normals" in arrs
+                info["uvs"] = "uvs" in arrs
+                p = arrs["points"]
+                info["bbox"] = [round(min(p[0::3]), 4), round(min(p[1::3]), 4), round(min(p[2::3]), 4),
+                                round(max(p[0::3]), 4), round(max(p[1::3]), 4), round(max(p[2::3]), 4)]
+        elif op == "camera":
+            if not (is_num(h.get("fov_deg")) and 0 < h["fov_deg"] < 180):
+                errs.append("fov_deg")
+        elif op == "light":
+            if h.get("kind") not in ("point", "spot", "distant", "area", "env"):
+                errs.append("kind")
+            c = h.get("color")
+            if not (isinstance(c, list) and len(c) == 3 and all(is_num(x) for x in c)):
+                errs.append("color")
+            if not is_num(h.get("intensity")):
+                errs.append("intensity")
+            if h.get("kind") == "area":
+                check_geometry(check_arrays(h, payload, errs), errs)
+            elif payload:
+                errs.append("charge inattendue pour une lumiere %s" % h.get("kind"))
+        if op in ("xform", "delete", "camera") and payload:
+            errs.append("charge inattendue")
+    elif op == "render":
+        if h.get("mode") not in ("interactive", "final"):
+            errs.append("mode")
+        if not isinstance(h.get("caustics"), bool):
+            errs.append("caustics doit etre un booleen")
+        if "halt_spp" in h and not isinstance(h["halt_spp"], int):
+            errs.append("halt_spp")
+    elif op in ("stop", "quit"):
+        pass
+    elif op in ("material", "texture"):
+        errs.append("le client v1 ne doit pas envoyer %s" % op)
+    else:
+        errs.append("op inconnu %r" % op)
+    return errs, info
+
+
+class Fake(object):
+    def __init__(self, port, shm):
+        self.port = port
+        self.shm_name = shm
+        self.mm = None
+        self.w = self.h = 0
+        self.frame = 0
+        self.conn = None
+        self.publish_until = 0
+        self.quit = False
+
+    def open_shm(self, name, w, h):
+        size = HEADER + 2 * w * h * 16
+        if self.mm is not None:
+            self.mm.close()
+        self.mm = mmap.mmap(-1, size, tagname=name)
+        magic = bytes(self.mm[0:8])
+        sw, sh, ch = struct.unpack_from("<III", self.mm, 8)
+        self.w, self.h = w, h
+        self.shm_name = name
+        self.frame = struct.unpack_from("<Q", self.mm, 24)[0]
+        journal({"event": "shm", "name": name, "magic": magic.decode("latin-1"), "header_size": [sw, sh, ch],
+                 "hello_size": [w, h], "ok": magic == b"LUXSHM01" and (sw, sh, ch) == (w, h, 4)})
+
+    def image_bytes(self):
+        top_rows = max(1, self.h // 4)
+        top = array.array("f", TOP * self.w).tobytes()
+        bg = array.array("f", BACKGROUND * self.w).tobytes()
+        return top * top_rows + bg * (self.h - top_rows)
+
+    def publish(self, spp):
+        if self.mm is None:
+            return
+        front = struct.unpack_from("<I", self.mm, 20)[0] & 1
+        back = 1 - front
+        plane = self.w * self.h * 16
+        off = HEADER + back * plane
+        self.mm[off:off + plane] = self.image_bytes()
+        struct.pack_into("<II", self.mm, 32, spp, 0)       # spp, flags
+        struct.pack_into("<I", self.mm, 20, back)          # front
+        self.frame += 1
+        struct.pack_into("<Q", self.mm, 24, self.frame)    # frame en dernier
+        self.send({"op": "status", "state": "rendering", "spp": spp, "samples_per_sec": 1.0e6,
+                   "elapsed": 0.1 * spp, "frame": self.frame})
+
+    def send(self, head, payload=b""):
+        data = json.dumps(head).encode("utf-8")
+        with send_lock:
+            if self.conn is not None:
+                try:
+                    self.conn.sendall(struct.pack("<II", len(data), len(payload)) + data + payload)
+                except OSError:
+                    pass
+
+    def publisher(self):
+        spp = 0
+        while not self.quit:
+            if time.time() < self.publish_until:
+                spp += 1
+                self.publish(spp)
+            else:
+                spp = 0
+            time.sleep(0.1)
+
+    def serve(self):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.bind(("127.0.0.1", self.port))
+        srv.listen(1)
+        journal({"event": "listen", "port": self.port, "shm": self.shm_name, "pid": os.getpid()})
+        srv.settimeout(60)
+        self.conn, _ = srv.accept()
+        journal({"event": "accepted"})
+        threading.Thread(target=self.publisher, daemon=True).start()
+        state = {"open": False}
+        buf = b""
+        while True:
+            try:
+                chunk = self.conn.recv(1 << 16)
+            except OSError:
+                chunk = b""
+            if not chunk:
+                journal({"event": "closed"})
+                break
+            buf += chunk
+            while len(buf) >= 8:
+                hl, pl = struct.unpack_from("<II", buf, 0)
+                if len(buf) < 8 + hl + pl:
+                    break
+                raw, payload = buf[8:8 + hl], buf[8 + hl:8 + hl + pl]
+                buf = buf[8 + hl + pl:]
+                try:
+                    head = json.loads(raw.decode("utf-8"))
+                except ValueError as e:
+                    journal({"event": "msg", "op": "?", "ok": False, "errors": ["JSON illisible : %s" % e]})
+                    continue
+                errs, info = validate(head, payload, state)
+                entry = {"event": "msg", "op": head.get("op"), "ok": not errs, "errors": errs,
+                         "payload": len(payload)}
+                for k in ("id", "kind", "mode", "caustics", "halt_spp", "width", "height", "shm", "fov_deg",
+                          "intensity", "color", "cone_deg", "size", "file", "material"):
+                    if k in head:
+                        entry[k] = head[k]
+                if head.get("op") in ("mesh", "xform", "camera", "light"):
+                    entry["matrix"] = head.get("matrix")
+                entry.update(info)
+                journal(entry)
+                if errs:
+                    self.send({"op": "error", "msg": "; ".join(errs), "failed_op": head.get("op")})
+                op = head.get("op")
+                if op == "hello":
+                    self.open_shm(head.get("shm") or self.shm_name, head["width"], head["height"])
+                    self.send({"op": "hello_ok", "version": 1, "devices": [{"name": "faux", "type": "cpu"}],
+                               "luxcore": "faux-serveur"})
+                    self.send({"op": "log", "level": "info", "msg": "faux serveur pret"})
+                elif op in ("render", "end"):
+                    self.publish_until = time.time() + 1.2
+                elif op == "quit":
+                    journal({"event": "quit"})
+                    self.quit = True
+                    self.conn.close()
+                    return
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, required=True)
+    ap.add_argument("--shm", required=True)
+    a = ap.parse_args()
+    try:
+        Fake(a.port, a.shm).serve()
+    except Exception as e:  # le banc doit voir l'erreur
+        journal({"event": "crash", "error": repr(e)})
+        raise
+
+
+if __name__ == "__main__":
+    main()

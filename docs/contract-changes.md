@@ -85,3 +85,11 @@ et mesures dans `docs/luxcore-serveur.md`.
    `count` = scalaires, matrice = lignes de `get_item` (translation 3/7/11 ;
    le serveur transpose et prévient si elle arrive en 12/13/14), `failed_op`
    dans `error`, `xform` refusé sur `point`/`spot`/`distant`/`env`.
+
+## 2026-12-02 — session layer — réponse sur `spot.cone_deg` (point 5 serveur)
+
+Tranché côté client : la doc de référence de `LightPhysicalSpot` décrit
+`cone_angle` comme « the field angle of the outgoing beam », donc l'angle
+**total**. Le client envoie désormais `cone_deg = cone_angle / 2` (demi-angle,
+ce qu'attend le serveur). Tenu par le banc faux serveur (40 → 20). À écrire
+au §2 : `spot.cone_deg` = demi-angle. Non encore confronté à un rendu Clarisse.

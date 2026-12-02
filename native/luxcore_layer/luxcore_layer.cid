@@ -1,0 +1,42 @@
+class "LayerLux" "LayerScene" {
+    #version 0.1
+    doc "Rendu GPU par LuxCoreRender, interactif dans l'Image View. Le layer lance un serveur LuxCore dans un processus a part (Python + pyluxcore), lui envoie la scene (polymeshes, camera active, lumieres) par TCP local, puis lui renvoie seulement ce qui change. L'image rendue revient par memoire partagee et s'affine toute seule. Les materiaux Clarisse ne sont pas encore traduits : tout est gris mat. Contrat : docs/contrat-pont-luxcore.md."
+
+    attribute_group "luxcore" {
+        long "render_mode" {
+            doc "Interactif : le rendu repart a chaque changement de la scene et s'affine sans fin.\nFinal : rend jusqu'a 'Halt Spp' echantillons par pixel puis s'arrete."
+            preset "Interactif" "0"
+            preset "Final" "1"
+            output "image"
+            value 0
+        }
+        bool "caustics" {
+            doc "Caustiques par PhotonGI (verre, eau). En interactif, elles se calculent quand la scene ne bouge plus depuis une seconde ; toute nouvelle edition les suspend."
+            output "image"
+            value no
+        }
+        long "halt_spp" {
+            doc "Mode Final : nombre d'echantillons par pixel ou le rendu s'arrete."
+            numeric_range yes 1 1000000
+            ui_range yes 16 4096
+            output "image"
+            value 256
+        }
+        string "server_python" {
+            doc "L'interpreteur Python qui porte pyluxcore (Python 3.13). Le serveur est lance avec lui : <python> <depot>\\luxcore\\server\\lux_server.py --port <p> --shm <nom>. Le changer relance le serveur."
+            output "image"
+            value "C:\\Users\\Anon\\AppData\\Local\\Programs\\Python\\Python313\\python.exe"
+        }
+        string "server_state" {
+            doc "Etat du serveur LuxCore, mis a jour par le layer : demarrage, connecte, rendu, echantillons par pixel, dernier message d'erreur. Lecture seule."
+            read_only yes
+            output "none"
+            value "arrete"
+        }
+        bool "log_messages" {
+            doc "Ecrit dans le log chaque message envoye au serveur (op, id, tailles)."
+            output "none"
+            value no
+        }
+    }
+}
