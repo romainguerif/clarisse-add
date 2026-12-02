@@ -1,0 +1,64 @@
+class "LuxTextureBlenderBlend" "TextureSpatial" {
+    ui_name "LuxCore Blender Blend"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'blender_blend' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "blender_blend"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        string "progressiontype" {
+            preset "linear" "linear"
+            preset "quadratic" "quadratic"
+            preset "easing" "easing"
+            preset "diagonal" "diagonal"
+            preset "spherical" "spherical"
+            preset "halo" "halo"
+            preset "radial" "radial"
+            value "linear"
+        }
+        string "direction" {
+            preset "horizontal" "horizontal"
+            preset "vertical" "vertical"
+            value "horizontal"
+        }
+        double "bright" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "contrast" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        string "mapping__type" {
+            preset "globalmapping3d" "globalmapping3d"
+            preset "localmapping3d" "localmapping3d"
+            preset "uvmapping3d" "uvmapping3d"
+            value "globalmapping3d"
+        }
+        long "mapping__uvindex" {
+            doc "Jeu d'UV (uvmapping3d seulement)."
+            animatable yes
+            value 0
+        }
+        double[16] "mapping__transformation" {
+            doc "Matrice 4x4 ligne par ligne, appliquee au point avant evaluation."
+            value 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0
+        }
+    }
+    set "projection" {
+        value 0
+    }
+    set "space" {
+        value 0
+    }
+}

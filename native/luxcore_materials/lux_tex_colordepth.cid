@@ -1,0 +1,30 @@
+class "LuxTextureColordepth" "Texture" {
+    ui_name "LuxCore Colordepth"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'colordepth' -- Couleur de transmission a une profondeur donnee (absorption)."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "colordepth"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "kt" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "depth" {
+            animatable yes
+            numeric_range yes 0.0 10000.0
+            ui_range yes 0.0 10.0
+            value 1.0
+        }
+    }
+    set "master_input" {
+        value "kt"
+    }
+}

@@ -1,0 +1,34 @@
+class "LuxTextureMakefloat3" "Texture" {
+    ui_name "LuxCore Makefloat3"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'makefloat3' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "makefloat3"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        double "texture1" {
+            texturable yes
+            animatable yes
+            value 1.0
+        }
+        double "texture2" {
+            texturable yes
+            animatable yes
+            value 1.0
+        }
+        double "texture3" {
+            texturable yes
+            animatable yes
+            value 1.0
+        }
+    }
+    set "master_input" {
+        value "texture1"
+    }
+}

@@ -1,0 +1,8656 @@
+{
+ "materials": [
+  {
+   "cls": "LuxMaterialMatte",
+   "type": "matte",
+   "props": [
+    {
+     "lux": "kd",
+     "attr": "kd",
+     "kind": "col",
+     "default": [
+      0.75,
+      0.75,
+      0.75
+     ],
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialRoughmatte",
+   "type": "roughmatte",
+   "props": [
+    {
+     "lux": "kd",
+     "attr": "kd",
+     "kind": "col",
+     "default": [
+      0.75,
+      0.75,
+      0.75
+     ],
+     "choices": null
+    },
+    {
+     "lux": "sigma",
+     "attr": "sigma",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialMattetranslucent",
+   "type": "mattetranslucent",
+   "props": [
+    {
+     "lux": "kr",
+     "attr": "kr",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "kt",
+     "attr": "kt",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialRoughmattetranslucent",
+   "type": "roughmattetranslucent",
+   "props": [
+    {
+     "lux": "kr",
+     "attr": "kr",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "kt",
+     "attr": "kt",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "sigma",
+     "attr": "sigma",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialMirror",
+   "type": "mirror",
+   "props": [
+    {
+     "lux": "kr",
+     "attr": "kr",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialGlass",
+   "type": "glass",
+   "props": [
+    {
+     "lux": "kr",
+     "attr": "kr",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "kt",
+     "attr": "kt",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "exteriorior",
+     "attr": "exteriorior",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "interiorior",
+     "attr": "interiorior",
+     "kind": "flt",
+     "default": 1.5,
+     "choices": null
+    },
+    {
+     "lux": "cauchyb",
+     "attr": "cauchyb",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "filmthickness",
+     "attr": "filmthickness",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "filmior",
+     "attr": "filmior",
+     "kind": "flt",
+     "default": 1.5,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialArchglass",
+   "type": "archglass",
+   "props": [
+    {
+     "lux": "kr",
+     "attr": "kr",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "kt",
+     "attr": "kt",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "exteriorior",
+     "attr": "exteriorior",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "interiorior",
+     "attr": "interiorior",
+     "kind": "flt",
+     "default": 1.5,
+     "choices": null
+    },
+    {
+     "lux": "filmthickness",
+     "attr": "filmthickness",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "filmior",
+     "attr": "filmior",
+     "kind": "flt",
+     "default": 1.5,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialRoughglass",
+   "type": "roughglass",
+   "props": [
+    {
+     "lux": "kr",
+     "attr": "kr",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "kt",
+     "attr": "kt",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "exteriorior",
+     "attr": "exteriorior",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "interiorior",
+     "attr": "interiorior",
+     "kind": "flt",
+     "default": 1.5,
+     "choices": null
+    },
+    {
+     "lux": "uroughness",
+     "attr": "uroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "vroughness",
+     "attr": "vroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "filmthickness",
+     "attr": "filmthickness",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "filmior",
+     "attr": "filmior",
+     "kind": "flt",
+     "default": 1.5,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialGlossy2",
+   "type": "glossy2",
+   "props": [
+    {
+     "lux": "kd",
+     "attr": "kd",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "ks",
+     "attr": "ks",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "uroughness",
+     "attr": "uroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "vroughness",
+     "attr": "vroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "ka",
+     "attr": "ka",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "d",
+     "attr": "d",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "index",
+     "attr": "index",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "multibounce",
+     "attr": "multibounce",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "doublesided",
+     "attr": "doublesided",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialMetal2",
+   "type": "metal2",
+   "props": [
+    {
+     "lux": "preset",
+     "attr": "preset",
+     "kind": "enum",
+     "default": "aluminium",
+     "choices": [
+      "",
+      "aluminium",
+      "amorphous carbon",
+      "silver",
+      "gold",
+      "copper"
+     ]
+    },
+    {
+     "lux": "fresnel",
+     "attr": "fresnel",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "n",
+     "attr": "n",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "k",
+     "attr": "k",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "uroughness",
+     "attr": "uroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "vroughness",
+     "attr": "vroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialVelvet",
+   "type": "velvet",
+   "props": [
+    {
+     "lux": "kd",
+     "attr": "kd",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "p1",
+     "attr": "p1",
+     "kind": "flt",
+     "default": -2.0,
+     "choices": null
+    },
+    {
+     "lux": "p2",
+     "attr": "p2",
+     "kind": "flt",
+     "default": 20.0,
+     "choices": null
+    },
+    {
+     "lux": "p3",
+     "attr": "p3",
+     "kind": "flt",
+     "default": 2.0,
+     "choices": null
+    },
+    {
+     "lux": "thickness",
+     "attr": "thickness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialCloth",
+   "type": "cloth",
+   "props": [
+    {
+     "lux": "preset",
+     "attr": "preset",
+     "kind": "enum",
+     "default": "denim",
+     "choices": [
+      "denim",
+      "silk_charmeuse",
+      "silk_shantung",
+      "cotton_twill",
+      "wool_gabardine",
+      "polyester_lining_cloth"
+     ]
+    },
+    {
+     "lux": "weft_kd",
+     "attr": "weft_kd",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "weft_ks",
+     "attr": "weft_ks",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "warp_kd",
+     "attr": "warp_kd",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "warp_ks",
+     "attr": "warp_ks",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "repeat_u",
+     "attr": "repeat_u",
+     "kind": "dbl",
+     "default": 100.0,
+     "choices": null
+    },
+    {
+     "lux": "repeat_v",
+     "attr": "repeat_v",
+     "kind": "dbl",
+     "default": 100.0,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialCarpaint",
+   "type": "carpaint",
+   "props": [
+    {
+     "lux": "preset",
+     "attr": "preset",
+     "kind": "enum",
+     "default": "polaris silber",
+     "choices": [
+      "",
+      "ford f8",
+      "polaris silber",
+      "opel titan",
+      "bmw339",
+      "2k acrylack",
+      "white",
+      "blue",
+      "blue matte"
+     ]
+    },
+    {
+     "lux": "kd",
+     "attr": "kd",
+     "kind": "col",
+     "default": [
+      0.0012,
+      0.0015,
+      0.0018
+     ],
+     "choices": null
+    },
+    {
+     "lux": "ks1",
+     "attr": "ks1",
+     "kind": "col",
+     "default": [
+      0.0049,
+      0.0076,
+      0.012
+     ],
+     "choices": null
+    },
+    {
+     "lux": "ks2",
+     "attr": "ks2",
+     "kind": "col",
+     "default": [
+      0.01,
+      0.013,
+      0.018
+     ],
+     "choices": null
+    },
+    {
+     "lux": "ks3",
+     "attr": "ks3",
+     "kind": "col",
+     "default": [
+      0.007,
+      0.0065,
+      0.0077
+     ],
+     "choices": null
+    },
+    {
+     "lux": "r1",
+     "attr": "r1",
+     "kind": "flt",
+     "default": 0.15,
+     "choices": null
+    },
+    {
+     "lux": "r2",
+     "attr": "r2",
+     "kind": "flt",
+     "default": 0.087,
+     "choices": null
+    },
+    {
+     "lux": "r3",
+     "attr": "r3",
+     "kind": "flt",
+     "default": 0.9,
+     "choices": null
+    },
+    {
+     "lux": "m1",
+     "attr": "m1",
+     "kind": "flt",
+     "default": 0.32,
+     "choices": null
+    },
+    {
+     "lux": "m2",
+     "attr": "m2",
+     "kind": "flt",
+     "default": 0.11,
+     "choices": null
+    },
+    {
+     "lux": "m3",
+     "attr": "m3",
+     "kind": "flt",
+     "default": 0.013,
+     "choices": null
+    },
+    {
+     "lux": "ka",
+     "attr": "ka",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "d",
+     "attr": "d",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialGlossytranslucent",
+   "type": "glossytranslucent",
+   "props": [
+    {
+     "lux": "kd",
+     "attr": "kd",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "kt",
+     "attr": "kt",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "ks",
+     "attr": "ks",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "ks_bf",
+     "attr": "ks_bf",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "uroughness",
+     "attr": "uroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "uroughness_bf",
+     "attr": "uroughness_bf",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "vroughness",
+     "attr": "vroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "vroughness_bf",
+     "attr": "vroughness_bf",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "ka",
+     "attr": "ka",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "ka_bf",
+     "attr": "ka_bf",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "d",
+     "attr": "d",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "d_bf",
+     "attr": "d_bf",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "index",
+     "attr": "index",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "index_bf",
+     "attr": "index_bf",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "multibounce",
+     "attr": "multibounce",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "multibounce_bf",
+     "attr": "multibounce_bf",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialGlossycoating",
+   "type": "glossycoating",
+   "props": [
+    {
+     "lux": "base",
+     "attr": "base",
+     "kind": "mat",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "ks",
+     "attr": "ks",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "uroughness",
+     "attr": "uroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "vroughness",
+     "attr": "vroughness",
+     "kind": "flt",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "ka",
+     "attr": "ka",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "d",
+     "attr": "d",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "index",
+     "attr": "index",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "multibounce",
+     "attr": "multibounce",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialDisney",
+   "type": "disney",
+   "props": [
+    {
+     "lux": "basecolor",
+     "attr": "basecolor",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    },
+    {
+     "lux": "subsurface",
+     "attr": "subsurface",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "roughness",
+     "attr": "roughness",
+     "kind": "flt",
+     "default": 0.2,
+     "choices": null
+    },
+    {
+     "lux": "metallic",
+     "attr": "metallic",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "specular",
+     "attr": "specular",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "speculartint",
+     "attr": "speculartint",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "clearcoat",
+     "attr": "clearcoat",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "clearcoatgloss",
+     "attr": "clearcoatgloss",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "anisotropic",
+     "attr": "anisotropic",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "sheen",
+     "attr": "sheen",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "sheentint",
+     "attr": "sheentint",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "filmamount",
+     "attr": "filmamount",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "filmthickness",
+     "attr": "filmthickness",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "filmior",
+     "attr": "filmior",
+     "kind": "flt",
+     "default": 1.5,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialMix",
+   "type": "mix",
+   "props": [
+    {
+     "lux": "material1",
+     "attr": "material1",
+     "kind": "mat",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "material2",
+     "attr": "material2",
+     "kind": "mat",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "amount",
+     "attr": "amount",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialTwosided",
+   "type": "twosided",
+   "props": [
+    {
+     "lux": "frontmaterial",
+     "attr": "frontmaterial",
+     "kind": "mat",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "backmaterial",
+     "attr": "backmaterial",
+     "kind": "mat",
+     "default": null,
+     "choices": null
+    }
+   ],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxMaterialNull",
+   "type": "null",
+   "props": [],
+   "common": [
+    {
+     "lux": "transparency.front",
+     "attr": "transparency__front",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.back",
+     "attr": "transparency__back",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadow",
+     "attr": "transparency__shadow",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "transparency.shadowoverride",
+     "attr": "transparency__shadowoverride",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission",
+     "attr": "emission",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.gain",
+     "attr": "emission__gain",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "emission.power",
+     "attr": "emission__power",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.efficiency",
+     "attr": "emission__efficiency",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.normalizebycolor",
+     "attr": "emission__normalizebycolor",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "emission.gain.normalizebycolor",
+     "attr": "emission__gain__normalizebycolor",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.theta",
+     "attr": "emission__theta",
+     "kind": "dbl",
+     "default": 90.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.id",
+     "attr": "emission__id",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "emission.importance",
+     "attr": "emission__importance",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature",
+     "attr": "emission__temperature",
+     "kind": "dbl",
+     "default": -1.0,
+     "choices": null
+    },
+    {
+     "lux": "emission.temperature.normalize",
+     "attr": "emission__temperature__normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "emission.directlightsampling.type",
+     "attr": "emission__directlightsampling__type",
+     "kind": "enum",
+     "default": "AUTO",
+     "choices": [
+      "AUTO",
+      "ENABLED",
+      "DISABLED"
+     ]
+    },
+    {
+     "lux": "emission.mapfile",
+     "attr": "emission__mapfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "emission.iesfile",
+     "attr": "emission__iesfile",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "bumptex",
+     "attr": "bumptex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex",
+     "attr": "normaltex",
+     "kind": "texonly",
+     "default": null,
+     "choices": null
+    },
+    {
+     "lux": "normaltex.scale",
+     "attr": "normaltex__scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bumpsamplingdistance",
+     "attr": "bumpsamplingdistance",
+     "kind": "dbl",
+     "default": 0.001,
+     "choices": null
+    },
+    {
+     "lux": "id",
+     "attr": "id",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.diffuse.enable",
+     "attr": "visibility__indirect__diffuse__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.glossy.enable",
+     "attr": "visibility__indirect__glossy__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "visibility.indirect.specular.enable",
+     "attr": "visibility__indirect__specular__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.enable",
+     "attr": "shadowcatcher__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "shadowcatcher.onlyinfinitelights",
+     "attr": "shadowcatcher__onlyinfinitelights",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "photongi.enable",
+     "attr": "photongi__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "holdout.enable",
+     "attr": "holdout__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "cls": "LuxTextureConstfloat1",
+   "type": "constfloat1",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "value",
+     "attr": "value",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureConstfloat3",
+   "type": "constfloat3",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "value",
+     "attr": "value",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureImagemap",
+   "type": "imagemap",
+   "base": "TextureSpatial",
+   "mapping": "2d",
+   "props": [
+    {
+     "lux": "file",
+     "attr": "file",
+     "kind": "file",
+     "default": "",
+     "choices": null
+    },
+    {
+     "lux": "gain",
+     "attr": "gain",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "gamma",
+     "attr": "gamma",
+     "kind": "dbl",
+     "default": 2.2,
+     "choices": null
+    },
+    {
+     "lux": "channel",
+     "attr": "channel",
+     "kind": "enum",
+     "default": "default",
+     "choices": [
+      "default",
+      "red",
+      "green",
+      "blue",
+      "alpha",
+      "mean",
+      "colored_mean",
+      "rgb",
+      "directx2opengl_normalmap"
+     ]
+    },
+    {
+     "lux": "wrap",
+     "attr": "wrap",
+     "kind": "enum",
+     "default": "repeat",
+     "choices": [
+      "repeat",
+      "black",
+      "white",
+      "clamp"
+     ]
+    },
+    {
+     "lux": "storage",
+     "attr": "storage",
+     "kind": "enum",
+     "default": "auto",
+     "choices": [
+      "auto",
+      "byte",
+      "half",
+      "float"
+     ]
+    },
+    {
+     "lux": "randomizedtiling.enable",
+     "attr": "randomizedtiling__enable",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "uvmapping2d",
+     "choices": [
+      "uvmapping2d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvscale",
+     "attr": "mapping__uvscale",
+     "kind": "d2",
+     "default": [
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvdelta",
+     "attr": "mapping__uvdelta",
+     "kind": "d2",
+     "default": [
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.rotation",
+     "attr": "mapping__rotation",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.centerrotation",
+     "attr": "mapping__centerrotation",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureCheckerboard2d",
+   "type": "checkerboard2d",
+   "base": "TextureSpatial",
+   "mapping": "2d",
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "uvmapping2d",
+     "choices": [
+      "uvmapping2d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvscale",
+     "attr": "mapping__uvscale",
+     "kind": "d2",
+     "default": [
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvdelta",
+     "attr": "mapping__uvdelta",
+     "kind": "d2",
+     "default": [
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.rotation",
+     "attr": "mapping__rotation",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.centerrotation",
+     "attr": "mapping__centerrotation",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureDots",
+   "type": "dots",
+   "base": "TextureSpatial",
+   "mapping": "2d",
+   "props": [
+    {
+     "lux": "inside",
+     "attr": "inside",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "outside",
+     "attr": "outside",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "uvmapping2d",
+     "choices": [
+      "uvmapping2d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvscale",
+     "attr": "mapping__uvscale",
+     "kind": "d2",
+     "default": [
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvdelta",
+     "attr": "mapping__uvdelta",
+     "kind": "d2",
+     "default": [
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.rotation",
+     "attr": "mapping__rotation",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.centerrotation",
+     "attr": "mapping__centerrotation",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureUv",
+   "type": "uv",
+   "base": "TextureSpatial",
+   "mapping": "2d",
+   "props": [
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "uvmapping2d",
+     "choices": [
+      "uvmapping2d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvscale",
+     "attr": "mapping__uvscale",
+     "kind": "d2",
+     "default": [
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvdelta",
+     "attr": "mapping__uvdelta",
+     "kind": "d2",
+     "default": [
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.rotation",
+     "attr": "mapping__rotation",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.centerrotation",
+     "attr": "mapping__centerrotation",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBombing",
+   "type": "bombing",
+   "base": "TextureSpatial",
+   "mapping": "2d",
+   "props": [
+    {
+     "lux": "background",
+     "attr": "background",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "bullet",
+     "attr": "bullet",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "bullet.mask",
+     "attr": "bullet__mask",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "bullet.randomscale.range",
+     "attr": "bullet__randomscale__range",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "bullet.randomrotation.enable",
+     "attr": "bullet__randomrotation__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "bullet.count",
+     "attr": "bullet__count",
+     "kind": "int",
+     "default": 1,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "uvmapping2d",
+     "choices": [
+      "uvmapping2d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvscale",
+     "attr": "mapping__uvscale",
+     "kind": "d2",
+     "default": [
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.uvdelta",
+     "attr": "mapping__uvdelta",
+     "kind": "d2",
+     "default": [
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.rotation",
+     "attr": "mapping__rotation",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.centerrotation",
+     "attr": "mapping__centerrotation",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureCheckerboard3d",
+   "type": "checkerboard3d",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureFbm",
+   "type": "fbm",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "octaves",
+     "attr": "octaves",
+     "kind": "int",
+     "default": 8,
+     "choices": null
+    },
+    {
+     "lux": "roughness",
+     "attr": "roughness",
+     "kind": "dbl",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureMarble",
+   "type": "marble",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "octaves",
+     "attr": "octaves",
+     "kind": "int",
+     "default": 8,
+     "choices": null
+    },
+    {
+     "lux": "roughness",
+     "attr": "roughness",
+     "kind": "dbl",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "scale",
+     "attr": "scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "variation",
+     "attr": "variation",
+     "kind": "dbl",
+     "default": 0.2,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureWrinkled",
+   "type": "wrinkled",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "octaves",
+     "attr": "octaves",
+     "kind": "int",
+     "default": 8,
+     "choices": null
+    },
+    {
+     "lux": "roughness",
+     "attr": "roughness",
+     "kind": "dbl",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureWindy",
+   "type": "windy",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBrick",
+   "type": "brick",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "bricktex",
+     "attr": "bricktex",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "mortartex",
+     "attr": "mortartex",
+     "kind": "col",
+     "default": [
+      0.2,
+      0.2,
+      0.2
+     ],
+     "choices": null
+    },
+    {
+     "lux": "brickmodtex",
+     "attr": "brickmodtex",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "brickmodbias",
+     "attr": "brickmodbias",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "brickbond",
+     "attr": "brickbond",
+     "kind": "enum",
+     "default": "running",
+     "choices": [
+      "running",
+      "stacked",
+      "flemish",
+      "english",
+      "herringbone",
+      "basket",
+      "chain link"
+     ]
+    },
+    {
+     "lux": "brickwidth",
+     "attr": "brickwidth",
+     "kind": "dbl",
+     "default": 0.3,
+     "choices": null
+    },
+    {
+     "lux": "brickheight",
+     "attr": "brickheight",
+     "kind": "dbl",
+     "default": 0.1,
+     "choices": null
+    },
+    {
+     "lux": "brickdepth",
+     "attr": "brickdepth",
+     "kind": "dbl",
+     "default": 0.15,
+     "choices": null
+    },
+    {
+     "lux": "mortarsize",
+     "attr": "mortarsize",
+     "kind": "dbl",
+     "default": 0.01,
+     "choices": null
+    },
+    {
+     "lux": "brickrun",
+     "attr": "brickrun",
+     "kind": "dbl",
+     "default": 0.75,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureTriplanar",
+   "type": "triplanar",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture3",
+     "attr": "texture3",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "uvlessbumpmap.enable",
+     "attr": "uvlessbumpmap__enable",
+     "kind": "bool",
+     "default": true,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderBlend",
+   "type": "blender_blend",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "progressiontype",
+     "attr": "progressiontype",
+     "kind": "enum",
+     "default": "linear",
+     "choices": [
+      "linear",
+      "quadratic",
+      "easing",
+      "diagonal",
+      "spherical",
+      "halo",
+      "radial"
+     ]
+    },
+    {
+     "lux": "direction",
+     "attr": "direction",
+     "kind": "enum",
+     "default": "horizontal",
+     "choices": [
+      "horizontal",
+      "vertical"
+     ]
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderClouds",
+   "type": "blender_clouds",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "noisetype",
+     "attr": "noisetype",
+     "kind": "enum",
+     "default": "soft_noise",
+     "choices": [
+      "soft_noise",
+      "hard_noise"
+     ]
+    },
+    {
+     "lux": "noisebasis",
+     "attr": "noisebasis",
+     "kind": "enum",
+     "default": "blender_original",
+     "choices": [
+      "blender_original",
+      "original_perlin",
+      "improved_perlin",
+      "voronoi_f1",
+      "voronoi_f2",
+      "voronoi_f3",
+      "voronoi_f4",
+      "voronoi_f2f1",
+      "voronoi_crackle",
+      "cell_noise"
+     ]
+    },
+    {
+     "lux": "noisesize",
+     "attr": "noisesize",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "noisedepth",
+     "attr": "noisedepth",
+     "kind": "int",
+     "default": 2,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderDistortednoise",
+   "type": "blender_distortednoise",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "noise_distortion",
+     "attr": "noise_distortion",
+     "kind": "enum",
+     "default": "blender_original",
+     "choices": [
+      "blender_original",
+      "original_perlin",
+      "improved_perlin",
+      "voronoi_f1",
+      "voronoi_f2",
+      "voronoi_f3",
+      "voronoi_f4",
+      "voronoi_f2f1",
+      "voronoi_crackle",
+      "cell_noise"
+     ]
+    },
+    {
+     "lux": "noisebasis",
+     "attr": "noisebasis",
+     "kind": "enum",
+     "default": "blender_original",
+     "choices": [
+      "blender_original",
+      "original_perlin",
+      "improved_perlin",
+      "voronoi_f1",
+      "voronoi_f2",
+      "voronoi_f3",
+      "voronoi_f4",
+      "voronoi_f2f1",
+      "voronoi_crackle",
+      "cell_noise"
+     ]
+    },
+    {
+     "lux": "noisesize",
+     "attr": "noisesize",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "distortion",
+     "attr": "distortion",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderMagic",
+   "type": "blender_magic",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "noisedepth",
+     "attr": "noisedepth",
+     "kind": "int",
+     "default": 2,
+     "choices": null
+    },
+    {
+     "lux": "turbulence",
+     "attr": "turbulence",
+     "kind": "dbl",
+     "default": 5.0,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderMarble",
+   "type": "blender_marble",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "marbletype",
+     "attr": "marbletype",
+     "kind": "enum",
+     "default": "soft",
+     "choices": [
+      "soft",
+      "sharp",
+      "sharper"
+     ]
+    },
+    {
+     "lux": "noisebasis",
+     "attr": "noisebasis",
+     "kind": "enum",
+     "default": "blender_original",
+     "choices": [
+      "blender_original",
+      "original_perlin",
+      "improved_perlin",
+      "voronoi_f1",
+      "voronoi_f2",
+      "voronoi_f3",
+      "voronoi_f4",
+      "voronoi_f2f1",
+      "voronoi_crackle",
+      "cell_noise"
+     ]
+    },
+    {
+     "lux": "noisebasis2",
+     "attr": "noisebasis2",
+     "kind": "enum",
+     "default": "sin",
+     "choices": [
+      "sin",
+      "saw",
+      "tri"
+     ]
+    },
+    {
+     "lux": "noisedepth",
+     "attr": "noisedepth",
+     "kind": "int",
+     "default": 2,
+     "choices": null
+    },
+    {
+     "lux": "noisesize",
+     "attr": "noisesize",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "noisetype",
+     "attr": "noisetype",
+     "kind": "enum",
+     "default": "soft_noise",
+     "choices": [
+      "soft_noise",
+      "hard_noise"
+     ]
+    },
+    {
+     "lux": "turbulence",
+     "attr": "turbulence",
+     "kind": "dbl",
+     "default": 5.0,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderMusgrave",
+   "type": "blender_musgrave",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "musgravetype",
+     "attr": "musgravetype",
+     "kind": "enum",
+     "default": "multifractal",
+     "choices": [
+      "multifractal",
+      "ridged_multifractal",
+      "hybrid_multifractal",
+      "fBM",
+      "hetero_terrain"
+     ]
+    },
+    {
+     "lux": "noisebasis",
+     "attr": "noisebasis",
+     "kind": "enum",
+     "default": "blender_original",
+     "choices": [
+      "blender_original",
+      "original_perlin",
+      "improved_perlin",
+      "voronoi_f1",
+      "voronoi_f2",
+      "voronoi_f3",
+      "voronoi_f4",
+      "voronoi_f2f1",
+      "voronoi_crackle",
+      "cell_noise"
+     ]
+    },
+    {
+     "lux": "dimension",
+     "attr": "dimension",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "intensity",
+     "attr": "intensity",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "lacunarity",
+     "attr": "lacunarity",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "offset",
+     "attr": "offset",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "gain",
+     "attr": "gain",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "octaves",
+     "attr": "octaves",
+     "kind": "dbl",
+     "default": 2.0,
+     "choices": null
+    },
+    {
+     "lux": "noisesize",
+     "attr": "noisesize",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderNoise",
+   "type": "blender_noise",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "noisedepth",
+     "attr": "noisedepth",
+     "kind": "int",
+     "default": 2,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderStucci",
+   "type": "blender_stucci",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "stuccitype",
+     "attr": "stuccitype",
+     "kind": "enum",
+     "default": "plastic",
+     "choices": [
+      "plastic",
+      "wall_in",
+      "wall_out"
+     ]
+    },
+    {
+     "lux": "noisebasis",
+     "attr": "noisebasis",
+     "kind": "enum",
+     "default": "blender_original",
+     "choices": [
+      "blender_original",
+      "original_perlin",
+      "improved_perlin",
+      "voronoi_f1",
+      "voronoi_f2",
+      "voronoi_f3",
+      "voronoi_f4",
+      "voronoi_f2f1",
+      "voronoi_crackle",
+      "cell_noise"
+     ]
+    },
+    {
+     "lux": "noisetype",
+     "attr": "noisetype",
+     "kind": "enum",
+     "default": "soft_noise",
+     "choices": [
+      "soft_noise",
+      "hard_noise"
+     ]
+    },
+    {
+     "lux": "noisesize",
+     "attr": "noisesize",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "turbulence",
+     "attr": "turbulence",
+     "kind": "dbl",
+     "default": 5.0,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderWood",
+   "type": "blender_wood",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "woodtype",
+     "attr": "woodtype",
+     "kind": "enum",
+     "default": "bands",
+     "choices": [
+      "bands",
+      "rings",
+      "bandnoise",
+      "ringnoise"
+     ]
+    },
+    {
+     "lux": "noisebasis",
+     "attr": "noisebasis",
+     "kind": "enum",
+     "default": "blender_original",
+     "choices": [
+      "blender_original",
+      "original_perlin",
+      "improved_perlin",
+      "voronoi_f1",
+      "voronoi_f2",
+      "voronoi_f3",
+      "voronoi_f4",
+      "voronoi_f2f1",
+      "voronoi_crackle",
+      "cell_noise"
+     ]
+    },
+    {
+     "lux": "noisebasis2",
+     "attr": "noisebasis2",
+     "kind": "enum",
+     "default": "sin",
+     "choices": [
+      "sin",
+      "saw",
+      "tri"
+     ]
+    },
+    {
+     "lux": "noisetype",
+     "attr": "noisetype",
+     "kind": "enum",
+     "default": "soft_noise",
+     "choices": [
+      "soft_noise",
+      "hard_noise"
+     ]
+    },
+    {
+     "lux": "noisesize",
+     "attr": "noisesize",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "turbulence",
+     "attr": "turbulence",
+     "kind": "dbl",
+     "default": 5.0,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlenderVoronoi",
+   "type": "blender_voronoi",
+   "base": "TextureSpatial",
+   "mapping": "3d",
+   "props": [
+    {
+     "lux": "intensity",
+     "attr": "intensity",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "exponent",
+     "attr": "exponent",
+     "kind": "dbl",
+     "default": 2.0,
+     "choices": null
+    },
+    {
+     "lux": "distmetric",
+     "attr": "distmetric",
+     "kind": "enum",
+     "default": "actual_distance",
+     "choices": [
+      "actual_distance",
+      "distance_squared",
+      "manhattan",
+      "chebychev",
+      "minkovsky_half",
+      "minkovsky_four",
+      "minkovsky"
+     ]
+    },
+    {
+     "lux": "w1",
+     "attr": "w1",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "w2",
+     "attr": "w2",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "w3",
+     "attr": "w3",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "w4",
+     "attr": "w4",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "noisesize",
+     "attr": "noisesize",
+     "kind": "dbl",
+     "default": 0.25,
+     "choices": null
+    },
+    {
+     "lux": "bright",
+     "attr": "bright",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.type",
+     "attr": "mapping__type",
+     "kind": "enum",
+     "default": "globalmapping3d",
+     "choices": [
+      "globalmapping3d",
+      "localmapping3d",
+      "uvmapping3d"
+     ]
+    },
+    {
+     "lux": "mapping.uvindex",
+     "attr": "mapping__uvindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "mapping.transformation",
+     "attr": "mapping__transformation",
+     "kind": "d16",
+     "default": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureScale",
+   "type": "scale",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureAdd",
+   "type": "add",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureSubtract",
+   "type": "subtract",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureDivide",
+   "type": "divide",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureMix",
+   "type": "mix",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "amount",
+     "attr": "amount",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTexturePower",
+   "type": "power",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "base",
+     "attr": "base",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "exponent",
+     "attr": "exponent",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureAbs",
+   "type": "abs",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureClamp",
+   "type": "clamp",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "min",
+     "attr": "min",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "max",
+     "attr": "max",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureRemap",
+   "type": "remap",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "value",
+     "attr": "value",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "sourcemin",
+     "attr": "sourcemin",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "sourcemax",
+     "attr": "sourcemax",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "targetmin",
+     "attr": "targetmin",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "targetmax",
+     "attr": "targetmax",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureDotproduct",
+   "type": "dotproduct",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureLessthan",
+   "type": "lessthan",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureGreaterthan",
+   "type": "greaterthan",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureRounding",
+   "type": "rounding",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "increment",
+     "attr": "increment",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureModulo",
+   "type": "modulo",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "modulo",
+     "attr": "modulo",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureMakefloat3",
+   "type": "makefloat3",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture1",
+     "attr": "texture1",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "texture2",
+     "attr": "texture2",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "texture3",
+     "attr": "texture3",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureSplitfloat3",
+   "type": "splitfloat3",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "channel",
+     "attr": "channel",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBilerp",
+   "type": "bilerp",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture00",
+     "attr": "texture00",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture01",
+     "attr": "texture01",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture10",
+     "attr": "texture10",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "texture11",
+     "attr": "texture11",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureRandom",
+   "type": "random",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "seed",
+     "attr": "seed",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBand",
+   "type": "band",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "interpolation",
+     "attr": "interpolation",
+     "kind": "enum",
+     "default": "linear",
+     "choices": [
+      "linear",
+      "cubic",
+      "none"
+     ]
+    },
+    {
+     "lux": "amount",
+     "attr": "amount",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "offset0",
+     "attr": "offset0",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "value0",
+     "attr": "value0",
+     "kind": "colc",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "offset1",
+     "attr": "offset1",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "value1",
+     "attr": "value1",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureHsv",
+   "type": "hsv",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "hue",
+     "attr": "hue",
+     "kind": "flt",
+     "default": 0.5,
+     "choices": null
+    },
+    {
+     "lux": "saturation",
+     "attr": "saturation",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    },
+    {
+     "lux": "value",
+     "attr": "value",
+     "kind": "flt",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBrightcontrast",
+   "type": "brightcontrast",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "brightness",
+     "attr": "brightness",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    },
+    {
+     "lux": "contrast",
+     "attr": "contrast",
+     "kind": "flt",
+     "default": 0.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureColordepth",
+   "type": "colordepth",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "kt",
+     "attr": "kt",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "depth",
+     "attr": "depth",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureBlackbody",
+   "type": "blackbody",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "temperature",
+     "attr": "temperature",
+     "kind": "dbl",
+     "default": 6500.0,
+     "choices": null
+    },
+    {
+     "lux": "normalize",
+     "attr": "normalize",
+     "kind": "bool",
+     "default": false,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureFresnelcolor",
+   "type": "fresnelcolor",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "kr",
+     "attr": "kr",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureFresnelconst",
+   "type": "fresnelconst",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "n",
+     "attr": "n",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "k",
+     "attr": "k",
+     "kind": "colc",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureNormalmap",
+   "type": "normalmap",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      0.5,
+      0.5,
+      1.0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "scale",
+     "attr": "scale",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureDistort",
+   "type": "distort",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "texture",
+     "attr": "texture",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "offset",
+     "attr": "offset",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "strength",
+     "attr": "strength",
+     "kind": "dbl",
+     "default": 1.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureHitpointcolor",
+   "type": "hitpointcolor",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "dataindex",
+     "attr": "dataindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureHitpointalpha",
+   "type": "hitpointalpha",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "dataindex",
+     "attr": "dataindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureHitpointgrey",
+   "type": "hitpointgrey",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "dataindex",
+     "attr": "dataindex",
+     "kind": "int",
+     "default": 0,
+     "choices": null
+    },
+    {
+     "lux": "channel",
+     "attr": "channel",
+     "kind": "int",
+     "default": -1,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureWireframe",
+   "type": "wireframe",
+   "base": "Texture",
+   "mapping": null,
+   "props": [
+    {
+     "lux": "border",
+     "attr": "border",
+     "kind": "col",
+     "default": [
+      1,
+      1,
+      1
+     ],
+     "choices": null
+    },
+    {
+     "lux": "inside",
+     "attr": "inside",
+     "kind": "col",
+     "default": [
+      0,
+      0,
+      0
+     ],
+     "choices": null
+    },
+    {
+     "lux": "width",
+     "attr": "width",
+     "kind": "dbl",
+     "default": 0.0,
+     "choices": null
+    }
+   ]
+  },
+  {
+   "cls": "LuxTextureObjectid",
+   "type": "objectid",
+   "base": "Texture",
+   "mapping": null,
+   "props": []
+  },
+  {
+   "cls": "LuxTextureObjectidcolor",
+   "type": "objectidcolor",
+   "base": "Texture",
+   "mapping": null,
+   "props": []
+  },
+  {
+   "cls": "LuxTextureObjectidnormalized",
+   "type": "objectidnormalized",
+   "base": "Texture",
+   "mapping": null,
+   "props": []
+  },
+  {
+   "cls": "LuxTexturePosition",
+   "type": "position",
+   "base": "Texture",
+   "mapping": null,
+   "props": []
+  },
+  {
+   "cls": "LuxTextureShadingnormal",
+   "type": "shadingnormal",
+   "base": "Texture",
+   "mapping": null,
+   "props": []
+  }
+ ]
+}

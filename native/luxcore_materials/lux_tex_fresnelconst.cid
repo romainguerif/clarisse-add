@@ -1,0 +1,24 @@
+class "LuxTextureFresnelconst" "Texture" {
+    ui_name "LuxCore Fresnelconst"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'fresnelconst' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "fresnelconst"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "n" {
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "k" {
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+    }
+}

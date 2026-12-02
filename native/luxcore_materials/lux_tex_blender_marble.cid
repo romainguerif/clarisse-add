@@ -1,0 +1,97 @@
+class "LuxTextureBlenderMarble" "TextureSpatial" {
+    ui_name "LuxCore Blender Marble"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'blender_marble' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "blender_marble"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        string "marbletype" {
+            preset "soft" "soft"
+            preset "sharp" "sharp"
+            preset "sharper" "sharper"
+            value "soft"
+        }
+        string "noisebasis" {
+            preset "blender_original" "blender_original"
+            preset "original_perlin" "original_perlin"
+            preset "improved_perlin" "improved_perlin"
+            preset "voronoi_f1" "voronoi_f1"
+            preset "voronoi_f2" "voronoi_f2"
+            preset "voronoi_f3" "voronoi_f3"
+            preset "voronoi_f4" "voronoi_f4"
+            preset "voronoi_f2f1" "voronoi_f2f1"
+            preset "voronoi_crackle" "voronoi_crackle"
+            preset "cell_noise" "cell_noise"
+            value "blender_original"
+        }
+        string "noisebasis2" {
+            preset "sin" "sin"
+            preset "saw" "saw"
+            preset "tri" "tri"
+            value "sin"
+        }
+        long "noisedepth" {
+            animatable yes
+            numeric_range yes 0 25
+            ui_range yes 0 25
+            value 2
+        }
+        double "noisesize" {
+            animatable yes
+            numeric_range yes 0.0 100.0
+            ui_range yes 0.0 2.0
+            value 0.25
+        }
+        string "noisetype" {
+            preset "soft_noise" "soft_noise"
+            preset "hard_noise" "hard_noise"
+            value "soft_noise"
+        }
+        double "turbulence" {
+            animatable yes
+            numeric_range yes 0.0 200.0
+            ui_range yes 0.0 50.0
+            value 5.0
+        }
+        double "bright" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "contrast" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        string "mapping__type" {
+            preset "globalmapping3d" "globalmapping3d"
+            preset "localmapping3d" "localmapping3d"
+            preset "uvmapping3d" "uvmapping3d"
+            value "globalmapping3d"
+        }
+        long "mapping__uvindex" {
+            doc "Jeu d'UV (uvmapping3d seulement)."
+            animatable yes
+            value 0
+        }
+        double[16] "mapping__transformation" {
+            doc "Matrice 4x4 ligne par ligne, appliquee au point avant evaluation."
+            value 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0
+        }
+    }
+    set "projection" {
+        value 0
+    }
+    set "space" {
+        value 0
+    }
+}

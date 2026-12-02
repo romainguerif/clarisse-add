@@ -1,0 +1,62 @@
+class "LuxTextureTriplanar" "TextureSpatial" {
+    ui_name "LuxCore Triplanar"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'triplanar' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "triplanar"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture1" {
+            doc "Projection selon X."
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "texture2" {
+            doc "Projection selon Y."
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "texture3" {
+            doc "Projection selon Z."
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        bool "uvlessbumpmap__enable" {
+            animatable yes
+            value yes
+        }
+        string "mapping__type" {
+            preset "globalmapping3d" "globalmapping3d"
+            preset "localmapping3d" "localmapping3d"
+            preset "uvmapping3d" "uvmapping3d"
+            value "globalmapping3d"
+        }
+        long "mapping__uvindex" {
+            doc "Jeu d'UV (uvmapping3d seulement)."
+            animatable yes
+            value 0
+        }
+        double[16] "mapping__transformation" {
+            doc "Matrice 4x4 ligne par ligne, appliquee au point avant evaluation."
+            value 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0
+        }
+    }
+    set "master_input" {
+        value "texture1"
+    }
+    set "projection" {
+        value 0
+    }
+    set "space" {
+        value 0
+    }
+}

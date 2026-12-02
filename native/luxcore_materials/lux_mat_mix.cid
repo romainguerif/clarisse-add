@@ -1,0 +1,192 @@
+class "LuxMaterialMix" "Material" {
+    ui_name "LuxCore Mix"
+    #version 0.1
+    category "/Material/LuxCore"
+    doc "LuxCore 'mix' -- Melange de deux materiaux LuxCore. Rendu par LuxCore via LayerLux ; le moteur natif n'en montre qu'une approximation."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "mix"
+        }
+        string "lux_optional" {
+            hidden yes
+            value "bumptex=@unlinked normaltex=@unlinked id=-1"
+        }
+        reference "material1" {
+            filter "Material"
+            value ""
+        }
+        reference "material2" {
+            filter "Material"
+            value ""
+        }
+        double "amount" {
+            doc "0 = material1, 1 = material2."
+            texturable yes
+            animatable yes
+            numeric_range yes 0.0 1.0
+            ui_range yes 0.0 1.0
+            slider yes
+            value 0.5
+        }
+    }
+    attribute_group "lux_common" {
+        collapsed yes
+        color "transparency__front" {
+            doc "OPACITE vue de face, malgre le nom LuxCore : 1 = opaque, 0 = invisible. Brancher une texture pour decouper (feuillage)."
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "transparency__back" {
+            doc "OPACITE vue de dos : 1 = opaque, 0 = invisible."
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "transparency__shadow" {
+            doc "Transparence des ombres, active seulement avec transparency.shadowoverride."
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        bool "transparency__shadowoverride" {
+            animatable yes
+            value no
+        }
+        color "emission" {
+            doc "Couleur emise. Noir = pas d'emission."
+            texturable yes
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        color "emission__gain" {
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "emission__power" {
+            doc "Puissance en watts (0 = ignore)."
+            animatable yes
+            numeric_range yes 0.0 1000000.0
+            ui_range yes 0.0 1000.0
+            value 0.0
+        }
+        double "emission__efficiency" {
+            doc "Rendement lumineux en lm/W (0 = ignore)."
+            animatable yes
+            numeric_range yes 0.0 1000000.0
+            ui_range yes 0.0 100.0
+            value 0.0
+        }
+        bool "emission__normalizebycolor" {
+            animatable yes
+            value yes
+        }
+        bool "emission__gain__normalizebycolor" {
+            animatable yes
+            value no
+        }
+        double "emission__theta" {
+            doc "Demi-angle d'ouverture de l'emission, en degres."
+            animatable yes
+            numeric_range yes 0.0 90.0
+            ui_range yes 0.0 90.0
+            value 90.0
+        }
+        long "emission__id" {
+            doc "Groupe de lumiere (radiance group)."
+            animatable yes
+            value 0
+        }
+        double "emission__importance" {
+            animatable yes
+            numeric_range yes 0.0 1000000.0
+            ui_range yes 0.0 10.0
+            value 1.0
+        }
+        double "emission__temperature" {
+            doc "Temperature de corps noir en kelvins (-1 = ignore)."
+            animatable yes
+            numeric_range yes -1.0 1000000.0
+            ui_range yes -1.0 12000.0
+            value -1.0
+        }
+        bool "emission__temperature__normalize" {
+            animatable yes
+            value no
+        }
+        string "emission__directlightsampling__type" {
+            preset "AUTO" "AUTO"
+            preset "ENABLED" "ENABLED"
+            preset "DISABLED" "DISABLED"
+            value "AUTO"
+        }
+        filename_open "emission__mapfile" {
+            doc "Image d'emission (optionnelle)."
+            extension "exr" "tif" "tiff" "tx" "hdr" "png" "jpg" "jpeg" "tga" "bmp" "psd" "ies"
+            value ""
+        }
+        filename_open "emission__iesfile" {
+            doc "Profil IES (optionnel)."
+            extension "exr" "tif" "tiff" "tx" "hdr" "png" "jpg" "jpeg" "tga" "bmp" "psd" "ies"
+            value ""
+        }
+        color "bumptex" {
+            doc "Texture de relief (hauteur). Brancher un LuxTexture*."
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "normaltex" {
+            doc "Carte de normales : brancher un LuxTextureNormalmap. Ignore si bumptex est branche."
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "normaltex__scale" {
+            animatable yes
+            numeric_range yes 0.0 100.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "bumpsamplingdistance" {
+            animatable yes
+            numeric_range yes 0.0 1.0
+            ui_range yes 0.0 0.01
+            slider yes
+            value 0.001
+        }
+        long "id" {
+            doc "Identifiant de materiau (AOV MATERIAL_ID). -1 = laisser LuxCore choisir."
+            animatable yes
+            value -1
+        }
+        bool "visibility__indirect__diffuse__enable" {
+            animatable yes
+            value yes
+        }
+        bool "visibility__indirect__glossy__enable" {
+            animatable yes
+            value yes
+        }
+        bool "visibility__indirect__specular__enable" {
+            animatable yes
+            value yes
+        }
+        bool "shadowcatcher__enable" {
+            animatable yes
+            value no
+        }
+        bool "shadowcatcher__onlyinfinitelights" {
+            animatable yes
+            value no
+        }
+        bool "photongi__enable" {
+            animatable yes
+            value yes
+        }
+        bool "holdout__enable" {
+            animatable yes
+            value no
+        }
+    }
+}

@@ -1,0 +1,31 @@
+class "LuxTextureNormalmap" "Texture" {
+    ui_name "LuxCore Normalmap"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'normalmap' -- A brancher sur normaltex d'un materiau."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "normalmap"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            doc "Brancher un LuxTextureImagemap (gamma 1)."
+            texturable yes
+            animatable yes
+            value 0.5 0.5 1.0
+        }
+        double "scale" {
+            animatable yes
+            numeric_range yes 0.0 100.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}

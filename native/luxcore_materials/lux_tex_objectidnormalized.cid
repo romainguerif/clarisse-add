@@ -1,0 +1,16 @@
+class "LuxTextureObjectidnormalized" "Texture" {
+    ui_name "LuxCore Objectidnormalized"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'objectidnormalized' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "objectidnormalized"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+    }
+}

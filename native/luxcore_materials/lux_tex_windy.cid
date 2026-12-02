@@ -1,0 +1,37 @@
+class "LuxTextureWindy" "TextureSpatial" {
+    ui_name "LuxCore Windy"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'windy' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "windy"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        string "mapping__type" {
+            preset "globalmapping3d" "globalmapping3d"
+            preset "localmapping3d" "localmapping3d"
+            preset "uvmapping3d" "uvmapping3d"
+            value "globalmapping3d"
+        }
+        long "mapping__uvindex" {
+            doc "Jeu d'UV (uvmapping3d seulement)."
+            animatable yes
+            value 0
+        }
+        double[16] "mapping__transformation" {
+            doc "Matrice 4x4 ligne par ligne, appliquee au point avant evaluation."
+            value 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0
+        }
+    }
+    set "projection" {
+        value 0
+    }
+    set "space" {
+        value 0
+    }
+}

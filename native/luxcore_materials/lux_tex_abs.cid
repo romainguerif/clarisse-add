@@ -1,0 +1,24 @@
+class "LuxTextureAbs" "Texture" {
+    ui_name "LuxCore Abs"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'abs' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "abs"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}

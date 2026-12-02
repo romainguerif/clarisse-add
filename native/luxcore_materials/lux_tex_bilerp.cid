@@ -1,0 +1,39 @@
+class "LuxTextureBilerp" "Texture" {
+    ui_name "LuxCore Bilerp"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'bilerp' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "bilerp"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture00" {
+            texturable yes
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        color "texture01" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "texture10" {
+            texturable yes
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        color "texture11" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+    }
+    set "master_input" {
+        value "texture00"
+    }
+}

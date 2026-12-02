@@ -1,0 +1,16 @@
+class "LuxTexturePosition" "Texture" {
+    ui_name "LuxCore Position"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'position' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "position"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+    }
+}

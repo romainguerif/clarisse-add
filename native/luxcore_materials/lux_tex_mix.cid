@@ -1,0 +1,37 @@
+class "LuxTextureMix" "Texture" {
+    ui_name "LuxCore Mix"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'mix' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "mix"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        double "amount" {
+            texturable yes
+            animatable yes
+            numeric_range yes 0.0 1.0
+            ui_range yes 0.0 1.0
+            slider yes
+            value 0.5
+        }
+        color "texture1" {
+            texturable yes
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        color "texture2" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+    }
+    set "master_input" {
+        value "amount"
+    }
+}

@@ -1,0 +1,35 @@
+class "LuxTextureWireframe" "Texture" {
+    ui_name "LuxCore Wireframe"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'wireframe' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "wireframe"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "border" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "inside" {
+            texturable yes
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        double "width" {
+            animatable yes
+            numeric_range yes 0.0 1000.0
+            ui_range yes 0.0 0.1
+            value 0.0
+        }
+    }
+    set "master_input" {
+        value "border"
+    }
+}

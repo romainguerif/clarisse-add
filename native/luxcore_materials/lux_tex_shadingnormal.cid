@@ -1,0 +1,16 @@
+class "LuxTextureShadingnormal" "Texture" {
+    ui_name "LuxCore Shadingnormal"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'shadingnormal' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "shadingnormal"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+    }
+}

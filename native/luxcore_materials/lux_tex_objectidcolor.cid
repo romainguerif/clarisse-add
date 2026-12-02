@@ -1,0 +1,16 @@
+class "LuxTextureObjectidcolor" "Texture" {
+    ui_name "LuxCore Objectidcolor"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'objectidcolor' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "objectidcolor"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+    }
+}

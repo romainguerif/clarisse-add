@@ -1,0 +1,29 @@
+class "LuxTextureDotproduct" "Texture" {
+    ui_name "LuxCore Dotproduct"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'dotproduct' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "dotproduct"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture1" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "texture2" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+    }
+    set "master_input" {
+        value "texture1"
+    }
+}

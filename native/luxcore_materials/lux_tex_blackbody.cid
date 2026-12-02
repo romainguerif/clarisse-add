@@ -1,0 +1,26 @@
+class "LuxTextureBlackbody" "Texture" {
+    ui_name "LuxCore Blackbody"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'blackbody' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "blackbody"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        double "temperature" {
+            animatable yes
+            numeric_range yes 0.0 100000.0
+            ui_range yes 1000.0 12000.0
+            value 6500.0
+        }
+        bool "normalize" {
+            animatable yes
+            value no
+        }
+    }
+}

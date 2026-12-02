@@ -1,0 +1,44 @@
+class "LuxTextureRemap" "Texture" {
+    ui_name "LuxCore Remap"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'remap' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "remap"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        double "value" {
+            texturable yes
+            animatable yes
+            value 0.5
+        }
+        double "sourcemin" {
+            texturable yes
+            animatable yes
+            value 0.0
+        }
+        double "sourcemax" {
+            texturable yes
+            animatable yes
+            value 1.0
+        }
+        double "targetmin" {
+            texturable yes
+            animatable yes
+            value 0.0
+        }
+        double "targetmax" {
+            texturable yes
+            animatable yes
+            value 1.0
+        }
+    }
+    set "master_input" {
+        value "value"
+    }
+}

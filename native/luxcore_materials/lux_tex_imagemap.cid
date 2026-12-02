@@ -1,0 +1,94 @@
+class "LuxTextureImagemap" "TextureSpatial" {
+    ui_name "LuxCore Imagemap"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'imagemap' -- Image plaquee en UV."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "imagemap"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        filename_open "file" {
+            doc "Image (exr, png, jpg, tif, hdr...)."
+            extension "exr" "tif" "tiff" "tx" "hdr" "png" "jpg" "jpeg" "tga" "bmp" "psd" "ies"
+            value ""
+        }
+        double "gain" {
+            animatable yes
+            numeric_range yes 0.0 10000.0
+            ui_range yes 0.0 4.0
+            value 1.0
+        }
+        double "gamma" {
+            doc "2.2 pour une image sRGB 8 bits, 1.0 pour une image lineaire (exr, hdr)."
+            animatable yes
+            numeric_range yes 0.01 10.0
+            ui_range yes 1.0 2.2
+            value 2.2
+        }
+        string "channel" {
+            preset "default" "default"
+            preset "red" "red"
+            preset "green" "green"
+            preset "blue" "blue"
+            preset "alpha" "alpha"
+            preset "mean" "mean"
+            preset "colored_mean" "colored_mean"
+            preset "rgb" "rgb"
+            preset "directx2opengl_normalmap" "directx2opengl_normalmap"
+            value "default"
+        }
+        string "wrap" {
+            preset "repeat" "repeat"
+            preset "black" "black"
+            preset "white" "white"
+            preset "clamp" "clamp"
+            value "repeat"
+        }
+        string "storage" {
+            preset "auto" "auto"
+            preset "byte" "byte"
+            preset "half" "half"
+            preset "float" "float"
+            value "auto"
+        }
+        bool "randomizedtiling__enable" {
+            animatable yes
+            value no
+        }
+        string "mapping__type" {
+            hidden yes
+            preset "uvmapping2d" "uvmapping2d"
+            value "uvmapping2d"
+        }
+        long "mapping__uvindex" {
+            animatable yes
+            value 0
+        }
+        double[2] "mapping__uvscale" {
+            animatable yes
+            value 1.0 1.0
+        }
+        double[2] "mapping__uvdelta" {
+            animatable yes
+            value 0.0 0.0
+        }
+        double "mapping__rotation" {
+            animatable yes
+            numeric_range yes -360.0 360.0
+            ui_range yes -180.0 180.0
+            value 0.0
+        }
+        bool "mapping__centerrotation" {
+            animatable yes
+            value no
+        }
+    }
+    set "projection" {
+        value 6
+    }
+}

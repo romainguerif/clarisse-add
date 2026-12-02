@@ -1,0 +1,29 @@
+class "LuxTextureScale" "Texture" {
+    ui_name "LuxCore Scale"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'scale' -- texture1 x texture2."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "scale"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture1" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "texture2" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+    }
+    set "master_input" {
+        value "texture1"
+    }
+}

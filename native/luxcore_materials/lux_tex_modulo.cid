@@ -1,0 +1,29 @@
+class "LuxTextureModulo" "Texture" {
+    ui_name "LuxCore Modulo"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'modulo' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "modulo"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "modulo" {
+            texturable yes
+            animatable yes
+            value 0.5
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}

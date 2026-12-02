@@ -1,0 +1,22 @@
+class "LuxTextureConstfloat1" "Texture" {
+    ui_name "LuxCore Constfloat1"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'constfloat1' -- Scalaire constant."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "constfloat1"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        double "value" {
+            animatable yes
+            numeric_range yes -1000000.0 1000000.0
+            ui_range yes 0.0 1.0
+            value 1.0
+        }
+    }
+}

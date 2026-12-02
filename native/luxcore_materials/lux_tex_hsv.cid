@@ -1,0 +1,46 @@
+class "LuxTextureHsv" "Texture" {
+    ui_name "LuxCore Hsv"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'hsv' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "hsv"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "hue" {
+            texturable yes
+            animatable yes
+            numeric_range yes 0.0 1.0
+            ui_range yes 0.0 1.0
+            slider yes
+            value 0.5
+        }
+        double "saturation" {
+            texturable yes
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "value" {
+            texturable yes
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}

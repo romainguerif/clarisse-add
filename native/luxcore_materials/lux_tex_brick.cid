@@ -1,0 +1,101 @@
+class "LuxTextureBrick" "TextureSpatial" {
+    ui_name "LuxCore Brick"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'brick' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "brick"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "bricktex" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "mortartex" {
+            texturable yes
+            animatable yes
+            value 0.2 0.2 0.2
+        }
+        color "brickmodtex" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "brickmodbias" {
+            animatable yes
+            numeric_range yes -1.0 1.0
+            ui_range yes -1.0 1.0
+            value 0.0
+        }
+        string "brickbond" {
+            preset "running" "running"
+            preset "stacked" "stacked"
+            preset "flemish" "flemish"
+            preset "english" "english"
+            preset "herringbone" "herringbone"
+            preset "basket" "basket"
+            preset "chain link" "chain link"
+            value "running"
+        }
+        double "brickwidth" {
+            animatable yes
+            numeric_range yes 0.0 1000.0
+            ui_range yes 0.0 1.0
+            value 0.3
+        }
+        double "brickheight" {
+            animatable yes
+            numeric_range yes 0.0 1000.0
+            ui_range yes 0.0 1.0
+            value 0.1
+        }
+        double "brickdepth" {
+            animatable yes
+            numeric_range yes 0.0 1000.0
+            ui_range yes 0.0 1.0
+            value 0.15
+        }
+        double "mortarsize" {
+            animatable yes
+            numeric_range yes 0.0 1000.0
+            ui_range yes 0.0 0.1
+            value 0.01
+        }
+        double "brickrun" {
+            animatable yes
+            numeric_range yes -10.0 10.0
+            ui_range yes 0.0 1.0
+            value 0.75
+        }
+        string "mapping__type" {
+            preset "globalmapping3d" "globalmapping3d"
+            preset "localmapping3d" "localmapping3d"
+            preset "uvmapping3d" "uvmapping3d"
+            value "globalmapping3d"
+        }
+        long "mapping__uvindex" {
+            doc "Jeu d'UV (uvmapping3d seulement)."
+            animatable yes
+            value 0
+        }
+        double[16] "mapping__transformation" {
+            doc "Matrice 4x4 ligne par ligne, appliquee au point avant evaluation."
+            value 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0
+        }
+    }
+    set "master_input" {
+        value "bricktex"
+    }
+    set "projection" {
+        value 0
+    }
+    set "space" {
+        value 0
+    }
+}

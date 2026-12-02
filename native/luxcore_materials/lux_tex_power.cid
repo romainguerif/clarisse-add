@@ -1,0 +1,31 @@
+class "LuxTexturePower" "Texture" {
+    ui_name "LuxCore Power"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'power' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "power"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "base" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "exponent" {
+            texturable yes
+            animatable yes
+            numeric_range yes -100.0 100.0
+            ui_range yes 0.0 4.0
+            value 1.0
+        }
+    }
+    set "master_input" {
+        value "base"
+    }
+}

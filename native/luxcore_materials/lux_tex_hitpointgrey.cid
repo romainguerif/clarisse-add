@@ -1,0 +1,26 @@
+class "LuxTextureHitpointgrey" "Texture" {
+    ui_name "LuxCore Hitpointgrey"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'hitpointgrey' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "hitpointgrey"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        long "dataindex" {
+            animatable yes
+            value 0
+        }
+        long "channel" {
+            animatable yes
+            numeric_range yes -1 2
+            ui_range yes -1 2
+            value -1
+        }
+    }
+}

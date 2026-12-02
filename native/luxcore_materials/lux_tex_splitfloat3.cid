@@ -1,0 +1,30 @@
+class "LuxTextureSplitfloat3" "Texture" {
+    ui_name "LuxCore Splitfloat3"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'splitfloat3' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "splitfloat3"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        long "channel" {
+            animatable yes
+            numeric_range yes 0 2
+            ui_range yes 0 2
+            value 0
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}

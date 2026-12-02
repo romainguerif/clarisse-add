@@ -1,0 +1,101 @@
+class "LuxTextureBlenderVoronoi" "TextureSpatial" {
+    ui_name "LuxCore Blender Voronoi"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'blender_voronoi' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "blender_voronoi"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        double "intensity" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "exponent" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 4.0
+            value 2.0
+        }
+        string "distmetric" {
+            preset "actual_distance" "actual_distance"
+            preset "distance_squared" "distance_squared"
+            preset "manhattan" "manhattan"
+            preset "chebychev" "chebychev"
+            preset "minkovsky_half" "minkovsky_half"
+            preset "minkovsky_four" "minkovsky_four"
+            preset "minkovsky" "minkovsky"
+            value "actual_distance"
+        }
+        double "w1" {
+            animatable yes
+            numeric_range yes -2.0 2.0
+            ui_range yes -2.0 2.0
+            value 1.0
+        }
+        double "w2" {
+            animatable yes
+            numeric_range yes -2.0 2.0
+            ui_range yes -2.0 2.0
+            value 0.0
+        }
+        double "w3" {
+            animatable yes
+            numeric_range yes -2.0 2.0
+            ui_range yes -2.0 2.0
+            value 0.0
+        }
+        double "w4" {
+            animatable yes
+            numeric_range yes -2.0 2.0
+            ui_range yes -2.0 2.0
+            value 0.0
+        }
+        double "noisesize" {
+            animatable yes
+            numeric_range yes 0.0 100.0
+            ui_range yes 0.0 2.0
+            value 0.25
+        }
+        double "bright" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "contrast" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        string "mapping__type" {
+            preset "globalmapping3d" "globalmapping3d"
+            preset "localmapping3d" "localmapping3d"
+            preset "uvmapping3d" "uvmapping3d"
+            value "globalmapping3d"
+        }
+        long "mapping__uvindex" {
+            doc "Jeu d'UV (uvmapping3d seulement)."
+            animatable yes
+            value 0
+        }
+        double[16] "mapping__transformation" {
+            doc "Matrice 4x4 ligne par ligne, appliquee au point avant evaluation."
+            value 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0
+        }
+    }
+    set "projection" {
+        value 0
+    }
+    set "space" {
+        value 0
+    }
+}

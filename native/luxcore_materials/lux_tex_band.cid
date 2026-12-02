@@ -1,0 +1,55 @@
+class "LuxTextureBand" "Texture" {
+    ui_name "LuxCore Band"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'band' -- Degrade a deux cles (offset0/value0, offset1/value1)."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "band"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        string "interpolation" {
+            preset "linear" "linear"
+            preset "cubic" "cubic"
+            preset "none" "none"
+            value "linear"
+        }
+        double "amount" {
+            texturable yes
+            animatable yes
+            numeric_range yes 0.0 1.0
+            ui_range yes 0.0 1.0
+            slider yes
+            value 0.5
+        }
+        double "offset0" {
+            animatable yes
+            numeric_range yes 0.0 1.0
+            ui_range yes 0.0 1.0
+            slider yes
+            value 0.0
+        }
+        color "value0" {
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        double "offset1" {
+            animatable yes
+            numeric_range yes 0.0 1.0
+            ui_range yes 0.0 1.0
+            slider yes
+            value 1.0
+        }
+        color "value1" {
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+    }
+    set "master_input" {
+        value "amount"
+    }
+}

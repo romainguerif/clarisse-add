@@ -1,0 +1,80 @@
+class "LuxTextureBombing" "TextureSpatial" {
+    ui_name "LuxCore Bombing"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'bombing' -- Semis aleatoire d'une image (bullet) sur un fond."
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "bombing"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "background" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "bullet" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        color "bullet__mask" {
+            texturable yes
+            animatable yes
+            value 0.0 0.0 0.0
+        }
+        double "bullet__randomscale__range" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 1.0
+            value 0.25
+        }
+        bool "bullet__randomrotation__enable" {
+            animatable yes
+            value yes
+        }
+        long "bullet__count" {
+            animatable yes
+            numeric_range yes 1 1000
+            ui_range yes 1 10
+            value 1
+        }
+        string "mapping__type" {
+            hidden yes
+            preset "uvmapping2d" "uvmapping2d"
+            value "uvmapping2d"
+        }
+        long "mapping__uvindex" {
+            animatable yes
+            value 0
+        }
+        double[2] "mapping__uvscale" {
+            animatable yes
+            value 1.0 1.0
+        }
+        double[2] "mapping__uvdelta" {
+            animatable yes
+            value 0.0 0.0
+        }
+        double "mapping__rotation" {
+            animatable yes
+            numeric_range yes -360.0 360.0
+            ui_range yes -180.0 180.0
+            value 0.0
+        }
+        bool "mapping__centerrotation" {
+            animatable yes
+            value no
+        }
+    }
+    set "master_input" {
+        value "background"
+    }
+    set "projection" {
+        value 6
+    }
+}

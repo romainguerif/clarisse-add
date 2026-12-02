@@ -1,0 +1,32 @@
+class "LuxTextureClamp" "Texture" {
+    ui_name "LuxCore Clamp"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'clamp' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "clamp"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "min" {
+            animatable yes
+            value 0.0
+        }
+        double "max" {
+            animatable yes
+            value 1.0
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}

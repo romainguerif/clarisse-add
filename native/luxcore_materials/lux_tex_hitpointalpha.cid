@@ -1,0 +1,20 @@
+class "LuxTextureHitpointalpha" "Texture" {
+    ui_name "LuxCore Hitpointalpha"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'hitpointalpha' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "hitpointalpha"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        long "dataindex" {
+            animatable yes
+            value 0
+        }
+    }
+}

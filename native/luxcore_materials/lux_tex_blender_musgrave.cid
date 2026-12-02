@@ -1,0 +1,112 @@
+class "LuxTextureBlenderMusgrave" "TextureSpatial" {
+    ui_name "LuxCore Blender Musgrave"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'blender_musgrave' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "blender_musgrave"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        string "musgravetype" {
+            preset "multifractal" "multifractal"
+            preset "ridged_multifractal" "ridged_multifractal"
+            preset "hybrid_multifractal" "hybrid_multifractal"
+            preset "fBM" "fBM"
+            preset "hetero_terrain" "hetero_terrain"
+            value "multifractal"
+        }
+        string "noisebasis" {
+            preset "blender_original" "blender_original"
+            preset "original_perlin" "original_perlin"
+            preset "improved_perlin" "improved_perlin"
+            preset "voronoi_f1" "voronoi_f1"
+            preset "voronoi_f2" "voronoi_f2"
+            preset "voronoi_f3" "voronoi_f3"
+            preset "voronoi_f4" "voronoi_f4"
+            preset "voronoi_f2f1" "voronoi_f2f1"
+            preset "voronoi_crackle" "voronoi_crackle"
+            preset "cell_noise" "cell_noise"
+            value "blender_original"
+        }
+        double "dimension" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "intensity" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "lacunarity" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 6.0
+            value 1.0
+        }
+        double "offset" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 6.0
+            value 1.0
+        }
+        double "gain" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 6.0
+            value 1.0
+        }
+        double "octaves" {
+            animatable yes
+            numeric_range yes 0.0 8.0
+            ui_range yes 0.0 8.0
+            value 2.0
+        }
+        double "noisesize" {
+            animatable yes
+            numeric_range yes 0.0 100.0
+            ui_range yes 0.0 2.0
+            value 0.25
+        }
+        double "bright" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        double "contrast" {
+            animatable yes
+            numeric_range yes 0.0 10.0
+            ui_range yes 0.0 2.0
+            value 1.0
+        }
+        string "mapping__type" {
+            preset "globalmapping3d" "globalmapping3d"
+            preset "localmapping3d" "localmapping3d"
+            preset "uvmapping3d" "uvmapping3d"
+            value "globalmapping3d"
+        }
+        long "mapping__uvindex" {
+            doc "Jeu d'UV (uvmapping3d seulement)."
+            animatable yes
+            value 0
+        }
+        double[16] "mapping__transformation" {
+            doc "Matrice 4x4 ligne par ligne, appliquee au point avant evaluation."
+            value 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0
+        }
+    }
+    set "projection" {
+        value 0
+    }
+    set "space" {
+        value 0
+    }
+}

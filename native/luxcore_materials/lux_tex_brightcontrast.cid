@@ -1,0 +1,38 @@
+class "LuxTextureBrightcontrast" "Texture" {
+    ui_name "LuxCore Brightcontrast"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'brightcontrast' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "brightcontrast"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "brightness" {
+            texturable yes
+            animatable yes
+            numeric_range yes -10.0 10.0
+            ui_range yes -1.0 1.0
+            value 0.0
+        }
+        double "contrast" {
+            texturable yes
+            animatable yes
+            numeric_range yes -10.0 10.0
+            ui_range yes -1.0 1.0
+            value 0.0
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}

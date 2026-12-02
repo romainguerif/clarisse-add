@@ -1,0 +1,29 @@
+class "LuxTextureRounding" "Texture" {
+    ui_name "LuxCore Rounding"
+    #version 0.1
+    category "/Texture/LuxCore"
+    doc "LuxCore 'rounding' -- "
+    attribute_group "lux" {
+        string "lux_type" {
+            hidden yes
+            value "rounding"
+        }
+        string "lux_optional" {
+            hidden yes
+            value ""
+        }
+        color "texture" {
+            texturable yes
+            animatable yes
+            value 1.0 1.0 1.0
+        }
+        double "increment" {
+            texturable yes
+            animatable yes
+            value 0.5
+        }
+    }
+    set "master_input" {
+        value "texture"
+    }
+}
