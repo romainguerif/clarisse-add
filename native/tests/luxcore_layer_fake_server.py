@@ -190,8 +190,16 @@ def validate(h, payload, state):
                 info["bbox"] = [round(min(p[0::3]), 4), round(min(p[1::3]), 4), round(min(p[2::3]), 4),
                                 round(max(p[0::3]), 4), round(max(p[1::3]), 4), round(max(p[2::3]), 4)]
         elif op == "camera":
-            if not (is_num(h.get("fov_deg")) and 0 < h["fov_deg"] < 180):
+            kind = h.get("kind", "perspective")
+            if kind not in ("perspective", "orthographic", "spherical", "cylindrical"):
+                errs.append("kind de camera %r" % kind)
+            if kind == "perspective" and not (is_num(h.get("fov_deg")) and 0 < h["fov_deg"] < 180):
                 errs.append("fov_deg")
+            if kind == "orthographic" and not (is_num(h.get("ortho_width")) and h["ortho_width"] > 0):
+                errs.append("ortho_width")
+            if "lens_radius" in h and not (is_num(h["lens_radius"]) and h["lens_radius"] >= 0
+                                           and is_num(h.get("focus_distance")) and h["focus_distance"] > 0):
+                errs.append("profondeur de champ incoherente")
         elif op == "light":
             if h.get("kind") not in ("point", "spot", "distant", "area", "env"):
                 errs.append("kind")
@@ -231,6 +239,8 @@ class Fake(object):
         self.frame = 0
         self.conn = None
         self.publish_until = 0
+        self.final_halt = None      # rendu final en cours : spp a atteindre
+        self.final_restart = False
         self.quit = False
 
     def open_shm(self, name, w, h):
@@ -282,7 +292,18 @@ class Fake(object):
     def publisher(self):
         spp = 0
         while not self.quit:
-            if time.time() < self.publish_until:
+            if self.final_halt:
+                # Rendu final : 8 spp par image jusqu'a halt_spp, puis `done`.
+                if self.final_restart:
+                    spp, self.final_restart = 0, False
+                spp += 8
+                self.publish(spp)
+                if spp >= self.final_halt:
+                    self.final_halt = None
+                    self.send({"op": "status", "state": "done", "spp": spp, "samples_per_sec": 1.0e6,
+                               "elapsed": 0.1 * spp, "frame": self.frame})
+                    journal({"event": "done", "spp": spp, "frame": self.frame})
+            elif time.time() < self.publish_until:
                 spp += 1
                 self.publish(spp)
             else:
@@ -324,7 +345,9 @@ class Fake(object):
                 entry = {"event": "msg", "op": head.get("op"), "ok": not errs, "errors": errs,
                          "payload": len(payload)}
                 for k in ("id", "kind", "mode", "caustics", "halt_spp", "width", "height", "shm", "fov_deg",
-                          "intensity", "color", "cone_deg", "size", "file", "material", "camera_visible", "subdiv", "shape"):
+                          "intensity", "color", "cone_deg", "size", "file", "material", "camera_visible", "subdiv", "shape",
+                          "kind", "ortho_width", "fstop", "focus_distance", "lens_radius", "blades", "visibility", "group",
+                          "screen_window"):
                     if k in head:
                         entry[k] = head[k]
                 if head.get("op") in ("mesh", "xform", "camera", "light"):
@@ -343,7 +366,13 @@ class Fake(object):
                         journal({"event": "fault", "fault": "garbage"})
                         with send_lock:
                             self.conn.sendall(struct.pack("<II", 0x7FFFFFFF, 0x7FFFFFFF) + b"x" * 64)
+                elif op == "render" and head.get("mode") == "final":
+                    self.final_halt = int(head.get("halt_spp") or 256)
+                    self.final_restart = True
+                    self.publish_until = 0
                 elif op in ("render", "end"):
+                    if op == "render":
+                        self.final_halt = None
                     self.publish_until = time.time() + 1.2
                 elif op == "quit":
                     journal({"event": "quit"})
@@ -356,6 +385,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, required=True)
     ap.add_argument("--shm", required=True)
+    ap.add_argument("--parent-pid", type=int, default=0)
     a = ap.parse_args()
     if FAULT == "exit_on_start":
         journal({"event": "fault", "fault": "exit_on_start", "pid": os.getpid()})

@@ -71,6 +71,27 @@
 #include <unordered_map>
 #include <vector>
 
+#include <thread>
+
+// AppBase::get_type vit dans ix_app_base.dll, que build.py ne lie pas : on va
+// chercher le symbole exporte, comme la sonde (layer_probe.cpp:314-330). Sans
+// <windows.h>, dont les macros se battent avec les en-tetes de Clarisse.
+extern "C" __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *name);
+extern "C" __declspec(dllimport) void *__stdcall GetProcAddress(void *module, const char *name);
+typedef const AppBase::Type& (*AppTypeFn)(const AppBase *);
+
+static int app_type(const AppBase& app)
+{
+    static AppTypeFn fn = 0;
+    static bool looked = false;
+    if (!looked) {
+        looked = true;
+        void *dll = GetModuleHandleA("ix_app_base.dll");
+        if (dll) fn = (AppTypeFn)GetProcAddress(dll, "?get_type@AppBase@@QEBAAEBW4Type@1@XZ");
+    }
+    return fn ? (int)fn(&app) : -1;
+}
+
 #define LUX "[LayerLux] "
 static const unsigned TIMER_MS = 50;
 static const double LUX_PI = 3.14159265358979323846;
@@ -397,6 +418,14 @@ public:
     bool m_exported = false;              // export complet fait sur ce serveur
     std::map<std::string, Matrix16> m_mesh_matrix;
     std::map<std::string, uint64_t> m_mesh_sig;
+    std::map<std::string, int> m_light_groups;      // id lumiere -> groupe de radiance (1, 2, ...)
+    int light_group(const std::string& id) {
+        auto it = m_light_groups.find(id);
+        if (it != m_light_groups.end()) return it->second;
+        const int g = (int)m_light_groups.size() + 1;
+        m_light_groups[id] = g;
+        return g;
+    }
     std::map<std::string, uint64_t> m_shape_sig;   // shape:<prototype> -> empreinte
     std::map<std::string, uint64_t> m_set_sig;     // <arbre>|<prototype> -> empreinte des matrices
     std::map<std::string, std::string> m_light_sig;
@@ -413,6 +442,7 @@ public:
     std::atomic<bool> m_settings_dirty{true};
     std::atomic<bool> m_armed{false};
     std::atomic<bool> m_no_camera{false};
+    std::atomic<bool> m_final_mode{false};   // dernier get_image plein : rendu final bloquant
 
     std::mutex m_canvas_mutex;
     ImageCanvas *m_canvases[ModuleImageQuality::QUALITY_COUNT] = {};
@@ -476,6 +506,19 @@ public:
         // seconde) pour que get_image le relance et que l'image montre l'etat.
         const unsigned long long frame = self->m_link.peek_frame();
         const auto now0 = std::chrono::steady_clock::now();
+        // Rendu final bloquant (batch, mode Final) : le minuteur ne resalit
+        // RIEN. Chaque resalissure relancerait un rendu final et
+        // interromprait l'evaluation en cours (mesure : cnode <projet> rebouclait,
+        // 512 rendus en 300 s, aucun fichier ecrit). Clarisse resalit l'image
+        // elle-meme quand la scene change.
+        if (self->m_final_mode.load()) {
+            // ... et n'ecrit pas non plus server_state : modifier un attribut du
+            // layer resalit son image (meme en output none), ce qui relancerait
+            // un rendu final complet a chaque mise a jour de l'etat (mesure :
+            // 254 rendus en 120 s). En final, l'etat est dans le Log.
+            self->m_shown_frame = frame;
+            return;
+        }
         const bool broken = self->m_armed && self->m_link.broken()
             && now0 - self->m_nudge_time > std::chrono::seconds(1);
         const bool edit_waiting = broken || (self->m_armed
@@ -492,20 +535,22 @@ public:
             self->m_self_change = false;
         }
 
-        // Etat lisible, au plus 4 fois par seconde et seulement s'il change.
+        self->update_state_attr();
+    }
+
+    // Etat lisible, au plus 4 fois par seconde et seulement s'il change.
+    void update_state_attr() {
         const auto now = std::chrono::steady_clock::now();
-        if (now - self->m_state_time > std::chrono::milliseconds(250)) {
-            self->m_state_time = now;
-            const std::string state = self->state_text();
-            if (state != self->m_shown_state) {
-                self->m_shown_state = state;
-                OfAttr *a = self->get_object()->get_attribute("server_state");
-                if (a) {
-                    self->m_self_change = true;
-                    a->set_string(CoreString(state.c_str()));
-                    self->m_self_change = false;
-                }
-            }
+        if (now - m_state_time <= std::chrono::milliseconds(250)) return;
+        m_state_time = now;
+        const std::string state = state_text();
+        if (state == m_shown_state) return;
+        m_shown_state = state;
+        OfAttr *a = get_object()->get_attribute("server_state");
+        if (a) {
+            m_self_change = true;
+            a->set_string(CoreString(state.c_str()));
+            m_self_change = false;
         }
     }
 
@@ -826,6 +871,22 @@ public:
         return true;
     }
 
+    // Visibilites par objet (v2.6) : seulement ce qui differe du defaut.
+    // Clarisse : unseen_by_camera/reflections/refractions/gi, cast_shadows.
+    static std::string visibility_json(OfObject *o) {
+        auto on = [&](const char *n) { const OfAttr *a = o->get_attribute(n); return a && a->get_bool(); };
+        const bool cam = !on("unseen_by_camera"), refl = !on("unseen_by_reflections"),
+                   refr = !on("unseen_by_refractions"), gi = !on("unseen_by_gi");
+        const OfAttr *cs = o->get_attribute("cast_shadows");
+        const bool sh = !cs || cs->get_bool();
+        if (cam && refl && refr && gi && sh) return std::string();
+        return std::string(",\"visibility\":{\"camera\":") + (cam ? "true" : "false")
+             + ",\"reflections\":" + (refl ? "true" : "false") + ",\"refractions\":" + (refr ? "true" : "false")
+             + ",\"gi\":" + (gi ? "true" : "false") + ",\"shadows\":" + (sh ? "true" : "false") + "}";
+    }
+
+    static uint64_t str_hash(const std::string& t) { return fnv1a(std::vector<char>(t.begin(), t.end())); }
+
     static Arrays mesh_arrays(const MeshData& md) {
         Arrays arr;
         arr.add("points", "f32", md.points.data(), md.points.size());
@@ -885,14 +946,15 @@ public:
             shapes_present[shape_id] = true;
             const std::vector<float>& m = matrices[so];
             std::vector<char> bytes((const char *)m.data(), (const char *)(m.data() + m.size()));
-            const uint64_t sig = fnv1a(bytes) ^ m_shape_sig[shape_id];
+            const std::string vis = visibility_json(obj);
+            const uint64_t sig = fnv1a(bytes) ^ m_shape_sig[shape_id] ^ str_hash(vis);
             sets_present[set_id] = true;
             if (m_set_sig.count(set_id) && m_set_sig[set_id] == sig) continue;
             m_set_sig[set_id] = sig;
             Arrays arr;
             arr.add("matrices", "f32", m.data(), m.size());
             ed.add("{\"op\":\"instances\",\"id\":" + json_escape(set_id) + ",\"shape\":" + json_escape(shape_id)
-                   + ",\"material\":null,\"arrays\":" + arr.json() + "}", std::move(arr.payload),
+                   + ",\"material\":null" + vis + ",\"arrays\":" + arr.json() + "}", std::move(arr.payload),
                    "instances " + set_id + " : " + std::to_string(m.size() / 16) + " instances de " + shape_id);
             ++m_sent_instances;
         }
@@ -956,7 +1018,8 @@ public:
                     continue;
                 }
                 Arrays arr = mesh_arrays(md);
-                const uint64_t sig = fnv1a(arr.payload) ^ (uint64_t)subdiv;
+                const std::string vis = visibility_json(obj);
+                const uint64_t sig = fnv1a(arr.payload) ^ (uint64_t)subdiv ^ str_hash(vis);
                 present[id] = true;
                 if (known && m_mesh_sig[id] == sig) {
                     // Geometrie identique : peut-etre seulement deplacee.
@@ -974,7 +1037,7 @@ public:
                                  + std::to_string(md.triangles.size() / 3) + " triangles, " + md.note;
                 ed.add("{\"op\":\"mesh\",\"id\":" + json_escape(id) + ",\"matrix\":" + json_matrix(matrix)
                        + ",\"material\":null" + (subdiv ? ",\"subdiv\":" + std::to_string(subdiv) : std::string())
-                       + ",\"arrays\":" + arr.json() + "}", std::move(arr.payload), what);
+                       + vis + ",\"arrays\":" + arr.json() + "}", std::move(arr.payload), what);
                 ++m_sent_mesh;
             }
         }
@@ -1053,9 +1116,13 @@ public:
         double hfov = 45.0;
         double focal = 0.0;   // en unites de scene (metres : focal_length vaut 0.05 par defaut)
         if (cam->is_kindof("CameraOrthographic")) {
-            // `size` = largeur visible (v2.5 : ortho_width).
+            // `size` = etendue VERTICALE (docs/clarisse-render-aov.md §4.1) :
+            // largeur = size x rapport de l'image.
             kind = "orthographic";
-            extra += ",\"ortho_width\":" + json_number(num("size", 1.0));
+            const double sz = num("size", 1.0);
+            extra += ",\"ortho_width\":" + json_number(sz * aspect)
+                   + ",\"screen_window\":[" + json_number(-sz * aspect / 2) + "," + json_number(sz * aspect / 2)
+                   + "," + json_number(-sz / 2) + "," + json_number(sz / 2) + "]";
         } else if (cam->is_kindof("CameraPanoramic")) {
             // Latitude-longitude 360 x 180 : la camera `environment` de LuxCore.
             kind = "spherical";
@@ -1072,19 +1139,53 @@ public:
             // CameraPerspective.html : « Horizontal fov is computed accordingly
             // using the image aspect ratio »). CameraPerspectiveAdvanced (et
             // CameraBokeh) portent `horizontal_field_of_view` et la focale.
-            if (const OfAttr *hf = cam->get_attribute("horizontal_field_of_view")) {
+            if (cam->is_kindof("CameraFisheye")) {
+                // Angle du fisheye pris comme champ horizontal, plafonne : une
+                // perspective ne depasse pas 180 degres.
+                hfov = num("field_of_view", 180.0);
+            } else if (cam->get_attribute("focal_length") && cam->get_attribute("horizontal_aperture")) {
+                // Camera avancee (et CameraBokeh) : cadrage par focale, film,
+                // fit_mode et film_offset, formules du generateur de rayons de
+                // Clarisse (ray_generator_camera_perspective_impl.h:149-232,
+                // docs/clarisse-render-aov.md §4.3). Etendue de l'image en
+                // TANGENTES (plan a distance 1) : x dans [-Sx/2+Ox, Sx/2+Ox].
+                focal = num("focal_length", 0.05);
+                const double hap = num("horizontal_aperture", 0.036), vap = num("vertical_aperture", 0.024);
+                const OfAttr *fm = cam->get_attribute("fit_mode");
+                long fit = fm ? fm->get_long() : 0;
+                if (fit == 3) fit = (aspect >= hap / vap) ? 0 : 1;          // Fill
+                double sx, sy;
+                if (fit == 1) { sy = vap / focal; sx = sy * aspect; }      // Vertical
+                else if (fit == 2) { sx = hap / focal; sy = vap / focal; } // Remap
+                else { sx = hap / focal; sy = sx / aspect; }               // Horizontal
+                const OfAttr *fo = cam->get_attribute("film_offset");
+                const double ox = fo ? fo->get_double(0) / focal : 0.0, oy = fo ? fo->get_double(1) / focal : 0.0;
+                hfov = 2.0 * atan(sx * 0.5) * 180.0 / LUX_PI;
+                // screen_window normalise par tan(fov/2) (contract-changes,
+                // etude Render/AOV §8.3) : [-1, 1] en x sans decalage.
+                const double t = sx * 0.5;
+                if (ox != 0.0 || oy != 0.0 || fit == 2 || fabs(sy - sx / aspect) > 1e-9) {
+                    extra += ",\"screen_window\":[" + json_number((-sx / 2 + ox) / t) + "," + json_number((sx / 2 + ox) / t)
+                           + "," + json_number((-sy / 2 + oy) / t) + "," + json_number((sy / 2 + oy) / t) + "]";
+                }
+            } else if (const OfAttr *hf = cam->get_attribute("horizontal_field_of_view")) {
                 hfov = hf->get_double();
-                focal = num("focal_length", 0.0);
+                focal = num("focal_length", 0.05);
             } else if (const OfAttr *vf = cam->get_attribute("field_of_view")) {
                 const double v = vf->get_double() * LUX_PI / 180.0;
                 hfov = 2.0 * atan(tan(v * 0.5) * aspect) * 180.0 / LUX_PI;
-                // Pas de focale sur CameraPerspective : celle d'un film 24 mm
-                // de haut (le vertical_aperture par defaut des cameras
-                // avancees) au meme champ vertical. Approximation pour la
-                // profondeur de champ seulement.
-                focal = 0.012 / tan(v * 0.5);
+                // CameraPerspective n'a pas de focale : Clarisse prend 0,05 pour
+                // la profondeur de champ (doc de f_stop « pour une focale de
+                // 5 cm », impl:379 -- docs/clarisse-render-aov.md §4.3).
+                focal = 0.05;
             } else {
                 warn_once("camfov:" + cname, "camera " + cname + " sans champ de vision lisible : 45 degres");
+            }
+            if (!(hfov > 0.1)) hfov = 0.1;
+            if (hfov > 170.0) {
+                warn_once("camwide:" + cname, "camera " + cname + " : champ horizontal " + std::to_string((int)hfov)
+                          + " degres ramene a 170 (limite d'une perspective)");
+                hfov = 170.0;
             }
             extra += ",\"fov_deg\":" + json_number(hfov);
             // Profondeur de champ (v2.5) : lens_radius = focale / (2 f-stop),
@@ -1189,6 +1290,9 @@ public:
                + ",\"matrix\":" + json_matrix(to16(item->get_global_matrix()))
                + ",\"color\":[" + json_number(r) + "," + json_number(g) + "," + json_number(b) + "]"
                + ",\"intensity\":" + json_number(intensity)
+               // v2.6 : un groupe de radiance par lumiere, numero stable pour la
+               // vie du layer (AOV RADIANCE_GROUP <n>).
+               + ",\"group\":" + std::to_string(light_group(id))
                // unseen_by_camera vaut `yes` par defaut sur toutes les lumieres
                // physiques (LightPhysical.html) : Clarisse ne les montre pas a la
                // camera -- un environnement ne fait pas le fond.
@@ -1199,15 +1303,61 @@ public:
         return true;
     }
 
-    std::string render_header() {
-        const bool final_mode = attr_long("render_mode", 0) == 1;
+    std::string render_header(bool force_final = false) {
+        const bool final_mode = force_final || attr_long("render_mode", 0) == 1;
+        double halt_time = 0.0;
+        if (const OfAttr *ht = get_object()->get_attribute("halt_time")) halt_time = ht->get_double();
         return std::string("{\"op\":\"render\",\"mode\":") + (final_mode ? "\"final\"" : "\"interactive\"")
              + ",\"caustics\":" + (attr_bool("caustics", false) ? "true" : "false")
-             + (final_mode ? ",\"halt_spp\":" + std::to_string(attr_long("halt_spp", 256)) : std::string()) + "}";
+             + (final_mode ? ",\"halt_spp\":" + std::to_string(attr_long("halt_spp", 256)) : std::string())
+             + (final_mode && halt_time > 0.0 ? ",\"halt_time\":" + json_number(halt_time) : std::string()) + "}";
     }
 
     // Tout ce qu'il faut envoyer avant de rendre l'image. Fil d'evaluation.
-    void update_server(int w, int h) {
+    // Attente de la fin d'un rendu final, dans le fil d'evaluation : jusqu'a
+    // status.state = done ET une image publiee apres la demande. Rend la main
+    // si Clarisse interrompt l'evaluation (stop envoye au serveur, on garde
+    // ce qui est rendu), si le serveur meurt, ou au-dela du garde-fou.
+    void wait_final(AppBase& app, unsigned long long frame_before, bool gui) {
+        double halt_time = 0.0;
+        if (const OfAttr *ht = get_object()->get_attribute("halt_time")) halt_time = ht->get_double();
+        const double limit = halt_time > 0.0 ? halt_time + 120.0 : 6.0 * 3600.0;
+        const auto t0 = std::chrono::steady_clock::now();
+        LLOG(m_name << " : rendu final bloquant (halt_spp " << attr_long("halt_spp", 256)
+                 << (halt_time > 0.0 ? ", halt_time " + std::to_string(halt_time) + " s" : std::string()) << ")");
+        std::string end_reason = "termine";
+        const unsigned long long done_before = m_link.status().done_count;
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            for (const std::string& line : m_link.drain_messages()) LLOG(m_name << " : " << line);
+            const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            if (m_link.broken()) { end_reason = "serveur perdu pendant le rendu final"; break; }
+            const LuxStatus s = m_link.status();
+            if (s.done_count > done_before && m_link.peek_frame() > frame_before) break;
+            // Interruption par l'utilisateur : en interface seulement. Dans
+            // cnode <projet>, must_stop_evaluation() repond vrai des le premier
+            // rendu (mesure : 1000 rendus avortes en 300 s, aucun fichier) ;
+            // le batch n'a de toute facon personne pour interrompre.
+            if (gui && (app.must_stop_evaluation() || app.is_evaluation_interrupted())) {   // app_base.h:200-201
+                m_link.send("{\"op\":\"stop\"}");
+                end_reason = "interrompu par Clarisse";
+                break;
+            }
+            if (elapsed > limit) {
+                m_link.send("{\"op\":\"stop\"}");
+                end_reason = "garde-fou de duree atteint";
+                break;
+            }
+        }
+        const LuxStatus s = m_link.status();
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (end_reason == "termine") LLOG(m_name << " : rendu final " << end_reason << " en " << secs << " s, " << s.spp << " spp");
+        else LWARN(m_name << " : rendu final " << end_reason << " apres " << secs << " s, " << s.spp << " spp");
+    }
+
+    // blocking : rendu final attendu par l'evaluation (batch ou mode Final) ;
+    // le message render part alors a chaque fois, c'est une demande d'image.
+    void update_server(int w, int h, bool blocking = false, bool full_quality = true) {
         std::lock_guard<std::mutex> lock(m_sync_mutex);
         if (!ensure_server(w, h)) { m_settings_dirty = false; m_pending_dirt = 0; m_light_dirt = 0; m_camera_dirt = 0; return; }
         const bool full = !m_exported;
@@ -1239,8 +1389,12 @@ public:
         }
         m_exported = true;
         m_settings_dirty = false;
-        const std::string rh = render_header();
-        if (rh != m_render_sig) {
+        // Seuls les appels en pleine qualite decident du mode de rendu : un
+        // apercu reduit pendant un rendu final renverrait sinon le serveur en
+        // interactif (mesure, banc --batch).
+        if (!full_quality) return;
+        const std::string rh = render_header(blocking);
+        if (rh != m_render_sig || blocking) {
             m_render_sig = rh;
             send(rh, std::vector<char>(), "render");
             LLOG(m_name << " : " << rh);
@@ -1301,7 +1455,22 @@ IX_MODULE_CLBK::get_image(OfObject& object, const ModuleImageQuality::Level& qua
     const int w = (int)m->get_width(), h = (int)m->get_height();   // module_layer.h:65-67
     if (w <= 0 || h <= 0) return &ImageCanvas::get_no_image();
 
-    m->update_server(w, h);
+    // Rendu final BLOQUANT (docs/clarisse-render-aov.md §1.3) : en mode Final,
+    // et hors interface (cnode, Render Manager en batch -- un seul get_image
+    // par frame, ecrit tel quel), l'evaluation attend la fin du rendu. Les
+    // bancs cnode qui veulent l'interactif le demandent par
+    // CLARISSE_LUX_CNODE_INTERACTIVE.
+    const bool gui = app_type(object.get_application()) == AppBase::TYPE_GUI;
+    const bool blocking = quality == ModuleImageQuality::QUALITY_FULL
+        && (m->attr_long("render_mode", 0) == 1 || (!gui && !getenv("CLARISSE_LUX_CNODE_INTERACTIVE")));
+    if (quality == ModuleImageQuality::QUALITY_FULL) m->m_final_mode = blocking;
+    m->update_server(w, h, blocking, quality == ModuleImageQuality::QUALITY_FULL);
+    // Releve APRES la synchronisation : un changement de resolution recree la
+    // memoire partagee, dont les numeros d'image repartent de 1 (mesure : un
+    // releve fait avant faisait attendre indefiniment). Le render vient d'etre
+    // mis en file, aucune image du rendu final n'a encore pu etre publiee.
+    const unsigned long long frame_before = m->m_link.peek_frame();
+    if (blocking && m->m_link.server_started() && !m->m_no_camera) m->wait_final(object.get_application(), frame_before, gui);
 
     // Voie 1 : la derniere image publiee, tout de suite, quelle que soit la
     // qualite demandee (prepare_source_image recopie et redimensionne le

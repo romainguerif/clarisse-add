@@ -404,7 +404,9 @@ bool LuxLink::start_server(const std::string& python, const std::string& script,
     if (logf == INVALID_HANDLE_VALUE) logf = nullptr;
 
     char args[64];
-    snprintf(args, sizeof(args), " --port %d --shm ", m_port);
+    // --parent-pid : le serveur s'arrete seul si Clarisse disparait (en plus
+    // du Job Object). Option ajoutee par la session serveur.
+    snprintf(args, sizeof(args), " --port %d --parent-pid %lu --shm ", m_port, (unsigned long)GetCurrentProcessId());
     std::wstring cmd = L"\"" + widen(python) + L"\" \"" + widen(script) + L"\"" + widen(args) + widen(m_shm_name);
     std::wstring env = server_environment();
 
@@ -479,7 +481,9 @@ void LuxLink::stop_server()
             send("{\"op\":\"quit\"}");
             // Une seconde pour fermer proprement (le serveur s'arrete aussi
             // tout seul quand la connexion se ferme).
-            WaitForSingleObject((HANDLE)m_process, 1000);
+            // Un Start() LuxCore en cours ne s'interrompt pas (~0,7 s mesure par
+            // la session serveur) : 3 s de grace avant de tuer par handle.
+            WaitForSingleObject((HANDLE)m_process, 3000);
         }
     }
     m_quit = true;
@@ -559,6 +563,8 @@ void LuxLink::handle_incoming(const std::string& h)
         m_status.samples_per_sec = atof(json_get(h, "samples_per_sec").c_str());
         m_status.elapsed = atof(json_get(h, "elapsed").c_str());
         m_status.frame = strtoull(json_get(h, "frame").c_str(), nullptr, 10);
+        ++m_status.status_count;
+        if (m_status.state == "done") ++m_status.done_count;
     } else if (op == "log") {
         push_message("serveur [" + json_get(h, "level") + "] " + json_get(h, "msg"));
     } else if (op == "error") {

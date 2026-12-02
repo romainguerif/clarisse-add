@@ -486,3 +486,94 @@ scatterer → `instances` seul (x +3 mesuré) ; prototype modifié → `shape` +
 Reste : les shading groups multiples (un `mesh` par groupe, v2.3) arrivent
 avec le bloc matériaux ; le rendu réel des instances attend les ops côté
 serveur.
+
+---
+
+## 11. Caméras (v2.5), visibilités et lumières par layer (v2.6)
+
+Attributs relevés dans cnode (`CameraPerspective`, `…Advanced`,
+`CameraOrthographic`, `CameraPanoramic`, `CameraFisheye`, `CameraBokeh`). La
+scène est en **mètres** : `focal_length` vaut 0,05, `horizontal_aperture`
+0,036.
+
+| Caméra Clarisse | `camera` envoyé |
+|---|---|
+| `CameraPerspective` | `perspective`, `fov_deg` horizontal depuis `field_of_view` (vertical) ; DOF : focale = celle d'un film de 24 mm de haut au même champ vertical (approximation, la classe n'a pas de focale) |
+| `CameraPerspectiveAdvanced`, `CameraBokeh` | `perspective`, `horizontal_field_of_view`, DOF avec `focal_length` ; `blades` de la caméra bokeh |
+| `CameraOrthographic` | `orthographic`, `ortho_width` = `size` |
+| `CameraPanoramic` | `spherical` (360 × 180 ; partiel ou stéréo → avertissement) |
+| `CameraFisheye` | perspective plafonnée à 170°, avertissement |
+
+DOF : `lens_radius` = focale / (2 · `f_stop`), `focus_distance` = attribut ou
+distance au `focus_object` le long de l'axe de visée (−Z de la caméra).
+
+**Par layer** : le layer n'envoie que les objets de ses groupes
+`__geometries__` / `__lights__` (comme un Layer 3D). Visibilités par objet
+(`unseen_by_camera/reflections/refractions/gi`, `cast_shadows`) →
+`visibility` sur `mesh`/`instances`. Chaque lumière reçoit un `group` de
+radiance stable (AOV `RADIANCE_GROUP`). Le light linking objet ↔ lumière n'a
+pas d'équivalent dans LuxCore : non traduit.
+
+Banc `--geo` : **22 verdicts** (les 13 des géométries + visibilité, groupes,
+6 caméras dont DOF par objet : focus 10,0000 et `lens_radius` 0,003600
+attendus et mesurés ; avancée 0,05 / 5,6 = 0,008929).
+
+---
+
+## 12. Rendu final bloquant — batch et Render Manager (étude Render/AOV, étape 1)
+
+- `get_image` en `QUALITY_FULL` **bloque** jusqu'à la fin du rendu quand
+  `render_mode` = Final, **ou hors interface** (`AppBase::get_type() !=
+  TYPE_GUI`, lu par `GetProcAddress` comme la sonde) : synchronisation, `render
+  final` (`halt_spp`, `halt_time` si > 0) envoyé à chaque fois, puis attente
+  d'un `status done` **compté** (`LuxStatus::done_count`) et d'une image publiée
+  après la demande. Nouvel attribut `halt_time` (s).
+- Les bancs cnode qui jouent l'Image View demandent l'interactif par
+  `CLARISSE_LUX_CNODE_INTERACTIVE=1` (posé par `luxcore_layer_run.py`).
+- Pièges mesurés en route (tous corrigés) :
+  1. un `get_image` d'aperçu (qualité réduite) renvoyait le serveur en
+     interactif → seuls les appels en pleine qualité décident du mode ;
+  2. dans `cnode <projet>`, `must_stop_evaluation()` répond **vrai** dès le
+     premier rendu → 1000 rendus avortés en 300 s, aucun fichier : l'attente
+     n'écoute l'interruption qu'en interface ;
+  3. le minuteur resalissait l'image à chaque image publiée → en final il ne
+     resalit plus rien ;
+  4. **écrire `server_state` resalit l'image** (même en `output "none"`) →
+     254 rendus finals en 120 s : en final, l'état n'est écrit que dans le Log ;
+  5. le n° d'image doit être relevé **après** la synchronisation (un changement
+     de résolution recrée la mémoire partagée, numérotée à partir de 1) ;
+  6. un `done` suivi aussitôt d'un autre `status` se perdait au sondage →
+     compteur de `done`.
+- Banc `luxcore_layer_run.py --batch` : **6 verdicts, 0 échec** — rendu
+  bloquant dans un script (32 spp atteints, 1,4 s), puis `cnode batch.project`
+  **sans script** (le chemin du Render Manager) : `batch_layer00001.exr` et
+  `batch_image00001.exr` écrits avec l'image du rendu fini, un seul rendu final
+  par image.
+- Non vérifiable sans interface : progression (`update_region` en tuiles) dans
+  l'Image View en mode Final — non fait, le Final GUI bloque sans barre.
+
+## 13. État au 2026-12-02 soir et suite (pour la reprise)
+
+Bancs verts : faux serveur 26, `--faults` 20, `--geo` 23, `--batch` 6,
+`--perf` terminé, `--real` 20/24 (les 4 échecs = area au serveur, facteur 4
+constant signalé). Étapes faites de l'étude Render/AOV §7 : 1 (batch), 5
+(caméra : fit_mode, film_offset → `screen_window`, ortho `size` vertical,
+focale 0,05), 6 en partie (groupes de radiance, `visibility`, groupes du layer).
+
+À faire, dans l'ordre fixé par le maître :
+1. **Refonte en `ModuleLayer3d`** (variante B, `docs/clarisse-render-aov.md`
+   §2.6, `RendererLux` dans `native/luxcore_renderer/`, table §2.8) + AOV
+   (étape 4) ; **garder la variante actuelle sous le nom `LayerLuxSimple`**
+   (bascule en un clic), bancs pour les deux classes.
+2. `clarisse_add_luxcore.json` (installeur) : valeur par défaut de
+   `server_python` quand l'attribut est vide (règle dans
+   `docs/contract-changes.md`, entrée serveur « installation »), avec un cas au
+   banc.
+3. Matériaux v2.2–v2.4 (`docs/luxcore-materials.md`), shading groups → un
+   `mesh` par groupe (`PolyMesh::get_polygon_shading_groups`, `poly_mesh.h:210`).
+4. Mattes (étape 7), motion blur (étape 8). L'étape 9 (visibilités par
+   matériau) est caduque : le serveur a mesuré que `visibility.indirect.*` ne
+   change rien dans LuxCore 2.11.
+5. Serveur : `--parent-pid` déjà passé par le client ; `hello_ok.gpu` false →
+   afficher l'erreur dans l'image (pas encore lu par le client) ; `DEPTH` =
+   distance le long du rayon, à convertir en Z au layer (z = d·cos θ).

@@ -30,6 +30,9 @@ struct LuxStatus {
     double samples_per_sec = 0.0;
     double elapsed = 0.0;
     unsigned long long frame = 0;
+    unsigned long long status_count = 0;   // nombre de messages status recus
+    unsigned long long done_count = 0;     // nombre de status state=done recus (verrou : un done
+                                           // ne se perd pas si un autre status le suit vite)
     std::string luxcore_version;
     std::string devices;          // tel que recu (JSON brut)
     std::string last_error;

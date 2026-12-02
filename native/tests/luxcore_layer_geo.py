@@ -7,6 +7,7 @@ chaque message (ops `shape`, `instances`, champ `subdiv`). Python 3.7.
 Voir docs/luxcore-layer.md §10.
 """
 import json
+import math
 import os
 import time
 
@@ -176,6 +177,88 @@ got = J.wait(lambda es: any(e.get("op") == "end" for e in es))
 edits = [m["op"] for m in got if m["op"] not in ("begin", "end")]
 verdict(not bad(got) and "shape" in edits and "instances" in edits,
         "prototype modifie -> %s" % edits)
+
+say("--- visibilite par objet : boite invisible a la camera, sans ombre")
+setv(box, "unseen_by_camera", 1)
+setv(box, "cast_shadows", 0)
+compute(image)
+got = J.wait(lambda es: any(e.get("op") == "end" for e in es))
+bm = [m for m in got if m["op"] == "mesh" and m.get("id") == box.get_full_name()]
+vis = bm[0].get("visibility") if bm else None
+verdict(not bad(got) and vis and vis.get("camera") is False and vis.get("shadows") is False and vis.get("gi") is True,
+        "mesh de la boite renvoye avec visibility %s" % vis)
+
+say("--- lumieres : un groupe de radiance stable par lumiere")
+l1 = make("l1", "LightPhysicalSphere", translate=[0, 5, 0])
+l2 = make("l2", "LightPhysicalDistant")
+compute(image)
+got = J.wait(lambda es: any(e.get("op") == "end" for e in es))
+groups = dict((m["id"], m.get("group")) for m in got if m["op"] == "light")
+verdict(len(groups) == 2 and sorted(groups.values()) == [1, 2], "groupes : %s" % groups)
+setv(l1, "intensity", 2)
+compute(image)
+got = J.wait(lambda es: any(e.get("op") == "end" for e in es))
+again = dict((m["id"], m.get("group")) for m in got if m["op"] == "light")
+verdict(again.get(l1.get_full_name()) == groups.get(l1.get_full_name()), "groupe inchange apres modification : %s" % again)
+
+say("--- cameras v2.5")
+
+
+def res_of(img):
+    m = img.get_module()
+    return float(m.get_width()), float(m.get_height())
+
+
+def camera_msg(cam_obj):
+    layer.get_attribute("active_camera").set_object(cam_obj)
+    compute(image)
+    got = J.wait(lambda es: any(e.get("op") == "end" for e in es))
+    cams = [m for m in got if m["op"] == "camera"]
+    if bad(got):
+        return {}       # un message non conforme fait echouer le verdict
+    return cams[-1] if cams else {}
+
+
+dofcam = make("dofcam", "CameraPerspective", translate=[0, 1, 10], enable_dof=1, f_stop=4)
+dofcam.get_attribute("focus_object").set_object(sphere)
+m = camera_msg(dofcam)
+focal = 0.05   # CameraPerspective : focale de reference de Clarisse pour le DOF
+verdict(m.get("kind") == "perspective" and abs(m.get("focus_distance", 0) - 10) < 1e-6
+        and abs(m.get("lens_radius", 0) - focal / 8) < 1e-6,
+        "perspective + DOF : focus %.4f (objet a 10), lens_radius %.6f (attendu %.6f)"
+        % (m.get("focus_distance", -1), m.get("lens_radius", -1), focal / 8))
+adv = make("adv", "CameraPerspectiveAdvanced", translate=[0, 1, 10], enable_dof=1, f_stop=2.8, focus_distance=7)
+m = camera_msg(adv)
+verdict(abs(m.get("lens_radius", 0) - 0.05 / 5.6) < 1e-9 and abs(m.get("fov_deg", 0) - 39.5978) < 1e-3,
+        "perspective avancee : fov %s, lens_radius %s (0,05 / 5,6)" % (m.get("fov_deg"), m.get("lens_radius")))
+if ix.application.get_factory().get_classes().exists("CameraBokeh"):
+    bok = make("bok", "CameraBokeh", translate=[0, 1, 10], enable_dof=1, blades=6)
+    m = camera_msg(bok)
+    verdict(m.get("blades") == 6, "camera bokeh : blades %s" % m.get("blades"))
+ortho = make("ortho", "CameraOrthographic", translate=[0, 1, 10], size=7)
+m = camera_msg(ortho)
+W_, H_ = res_of(image)
+verdict(m.get("kind") == "orthographic" and abs(m.get("ortho_width", 0) - 7.0 * W_ / H_) < 1e-6,
+        "orthographique size 7 (etendue verticale) : largeur %s (attendu %.4f)" % (m.get("ortho_width"), 7.0 * W_ / H_))
+adv2 = make("adv2", "CameraPerspectiveAdvanced", translate=[0, 1, 10], fit_mode=1, film_offset=[0.0036, 0])
+fo_ = adv2.get_attribute("film_offset")
+say("adv2.film_offset = %s, %s (count %d, read_only %s)" % (fo_.get_double(0), fo_.get_double(1), fo_.get_value_count(),
+    fo_.is_read_only() if hasattr(fo_, "is_read_only") else "?"))
+if abs(fo_.get_double(0) - 0.0036) > 1e-9:
+    fo_.set_double(0.0036, 0)
+    say("  pose directe : %s" % fo_.get_double(0))
+m = camera_msg(adv2)
+sw = m.get("screen_window") or []
+verdict(len(sw) == 4 and abs(sw[0] + sw[1] - 2 * 0.0036 / 0.05 / math.tan(math.radians(m.get("fov_deg", 1)) / 2)) < 1e-6,
+        "avancee fit Vertical + film_offset x 3,6 mm : fov %s, screen_window %s" % (m.get("fov_deg"), sw))
+pano = make("pano", "CameraPanoramic", translate=[0, 1, 0])
+m = camera_msg(pano)
+verdict(m.get("kind") == "spherical", "panoramique -> %s" % m.get("kind"))
+fish = make("fish", "CameraFisheye", translate=[0, 1, 10])
+m = camera_msg(fish)
+verdict(m.get("kind") == "perspective" and m.get("fov_deg") == 170,
+        "fisheye 180 -> %s, fov %s (plafonne, avertissement dans le Log)" % (m.get("kind"), m.get("fov_deg")))
+layer.get_attribute("active_camera").set_object(cam)
 
 say("--- scatterer supprime")
 ix.cmds.DeleteItems([str(scat)])

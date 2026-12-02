@@ -4,7 +4,7 @@ class "LayerLux" "LayerScene" {
 
     attribute_group "luxcore" {
         long "render_mode" {
-            doc "Interactif : le rendu repart a chaque changement de la scene et s'affine sans fin.\nFinal : rend jusqu'a 'Halt Spp' echantillons par pixel puis s'arrete."
+            doc "Interactif : le rendu repart a chaque changement de la scene et s'affine sans fin.\nFinal : rend jusqu'a 'Halt Spp' echantillons par pixel (ou 'Halt Time') ; l'evaluation de l'image ATTEND la fin du rendu.\n\nRendu sur disque (cnode, Render Manager en batch) : toujours en Final, quel que soit ce reglage. Dans Clarisse ouvert, choisir Final avant de lancer le Render Manager, sinon c'est l'image du moment qui est ecrite."
             preset "Interactif" "0"
             preset "Final" "1"
             output "image"
@@ -21,6 +21,13 @@ class "LayerLux" "LayerScene" {
             ui_range yes 16 4096
             output "image"
             value 256
+        }
+        double "halt_time" {
+            doc "Mode Final : duree maximale du rendu, en secondes (0 = pas de limite de temps). Le rendu s'arrete a la premiere des deux limites, Halt Spp ou Halt Time."
+            numeric_range yes 0 1000000
+            ui_range yes 0 3600
+            output "image"
+            value 0
         }
         string "server_python" {
             doc "L'interpreteur Python qui porte pyluxcore (Python 3.13). Le serveur est lance avec lui : <python> <depot>\\luxcore\\server\\lux_server.py --port <p> --shm <nom>. Le changer relance le serveur."
