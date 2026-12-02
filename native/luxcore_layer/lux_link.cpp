@@ -127,8 +127,21 @@ static bool parse_string(const std::string& j, size_t& i, std::string& out)
         case 'f': out += '\f'; break;
         case 'u': {
             if (i + 4 > j.size()) return false;
-            const unsigned cp = (unsigned)strtoul(j.substr(i, 4).c_str(), nullptr, 16);
+            unsigned cp = (unsigned)strtoul(j.substr(i, 4).c_str(), nullptr, 16);
             i += 4;
+            // Revue L-22 : paire de substitution UTF-16 -> un seul point de code
+            if (cp >= 0xD800 && cp <= 0xDBFF && i + 6 <= j.size() && j[i] == '\\' && j[i + 1] == 'u') {
+                const unsigned lo = (unsigned)strtoul(j.substr(i + 2, 4).c_str(), nullptr, 16);
+                if (lo >= 0xDC00 && lo <= 0xDFFF) {
+                    cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                    i += 6;
+                }
+            }
+            if (cp >= 0x10000) {
+                out += (char)(0xF0 | (cp >> 18)); out += (char)(0x80 | ((cp >> 12) & 0x3F));
+                out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F));
+                break;
+            }
             if (cp < 0x80) out += (char)cp;
             else if (cp < 0x800) { out += (char)(0xC0 | (cp >> 6)); out += (char)(0x80 | (cp & 0x3F)); }
             else { out += (char)(0xE0 | (cp >> 12)); out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F)); }
@@ -220,10 +233,29 @@ std::string LuxLink::module_path()
 namespace shm {
     const size_t HEADER = 64;
     const size_t OFF_MAGIC = 0, OFF_W = 8, OFF_H = 12, OFF_CH = 16, OFF_FRONT = 20,
-                 OFF_FRAME = 24, OFF_SPP = 32, OFF_FLAGS = 36;
+                 OFF_FRAME = 24, OFF_SPP = 32, OFF_FLAGS = 36, OFF_NAOV = 40;
+    // Table des AOV (contrat v2.7, disposition gravee par la session serveur) :
+    // a l'offset 64, n_aov entrees de 48 octets {char nom[32]; uint32 canaux;
+    // uint32 reserve; uint64 offset}. Les tampons beauty commencent a
+    // arrondi_64(64 + 48 n_aov), 64 sans AOV.
+    const size_t AOV_ENTRY = 48;
+    const unsigned MAX_AOV = 64;
+    inline size_t data0(unsigned n_aov) { return n_aov == 0 ? HEADER : (HEADER + AOV_ENTRY * n_aov + 63) / 64 * 64; }
+}
+
+size_t LuxLink::shm_required(int width, int height, unsigned n_aov, unsigned aov_channels)
+{
+    const size_t px = (size_t)(width > 0 ? width : 0) * (size_t)(height > 0 ? height : 0);
+    return shm::data0(n_aov) + 2 * px * 16 + px * aov_channels * 4;
 }
 
 void LuxLink::close_shm()
+{
+    std::lock_guard<std::mutex> lock(m_shm_mutex);
+    close_shm_locked();
+}
+
+void LuxLink::close_shm_locked()
 {
     if (m_view) UnmapViewOfFile(m_view);
     if (m_mapping) CloseHandle((HANDLE)m_mapping);
@@ -233,12 +265,13 @@ void LuxLink::close_shm()
     m_shm_w = m_shm_h = 0;
 }
 
-bool LuxLink::create_shm(int width, int height, std::string& error)
+bool LuxLink::create_shm(int width, int height, std::string& error, size_t bytes)
 {
     if (width <= 0 || height <= 0) { error = "taille d'image nulle"; return false; }
-    close_shm();
+    std::lock_guard<std::mutex> lock(m_shm_mutex);
+    close_shm_locked();
     const size_t plane = (size_t)width * height * 4 * sizeof(float);
-    const size_t size = shm::HEADER + 2 * plane;
+    const size_t size = bytes > shm::HEADER + 2 * plane ? bytes : shm::HEADER + 2 * plane;
     char name[96];
     snprintf(name, sizeof(name), "ClarisseLux_%lu_%u_%llu", (unsigned long)GetCurrentProcessId(),
              ++m_shm_counter, (unsigned long long)GetTickCount64());
@@ -269,6 +302,7 @@ bool LuxLink::create_shm(int width, int height, std::string& error)
 
 unsigned long long LuxLink::peek_frame() const
 {
+    std::lock_guard<std::mutex> lock(m_shm_mutex);
     if (!m_view) return 0;
     MemoryBarrier();
     return *(volatile unsigned long long *)(m_view + shm::OFF_FRAME);
@@ -280,6 +314,7 @@ bool LuxLink::read_image(std::vector<float>& planar, int dw, int dh, bool flip,
     frame = 0; spp = 0; flags = 0;
     const size_t n = (size_t)dw * dh;
     planar.assign(n * 4, 0.0f);
+    std::lock_guard<std::mutex> lock(m_shm_mutex);
     if (!m_view || dw <= 0 || dh <= 0) return false;
     const int sw = m_shm_w, sh = m_shm_h;
     const size_t splane = (size_t)sw * sh * 4;
@@ -293,7 +328,13 @@ bool LuxLink::read_image(std::vector<float>& planar, int dw, int dh, bool flip,
         const uint32_t front = *(volatile uint32_t *)(m_view + shm::OFF_FRONT) & 1u;
         spp = *(volatile uint32_t *)(m_view + shm::OFF_SPP);
         flags = *(volatile uint32_t *)(m_view + shm::OFF_FLAGS);
-        const float *src = (const float *)(m_view + shm::HEADER + front * splane * sizeof(float));
+        // Avec des AOV, les tampons beauty sont decales par la table (v2.7) :
+        // le serveur ecrit n_aov dans l'en-tete, on ne suppose rien.
+        uint32_t n_aov = *(volatile uint32_t *)(m_view + shm::OFF_NAOV);
+        if (n_aov > shm::MAX_AOV) n_aov = 0;
+        const size_t base = shm::data0(n_aov);
+        if (base + 2 * splane * sizeof(float) > m_shm_size) return false;   // jamais hors du mapping
+        const float *src = (const float *)(m_view + base + front * splane * sizeof(float));
         for (int y = 0; y < dh; ++y) {
             int sy = (int)(((long long)y * sh) / dh);
             if (flip) sy = sh - 1 - sy;
@@ -316,6 +357,66 @@ bool LuxLink::read_image(std::vector<float>& planar, int dw, int dh, bool flip,
         if (f2 == f1) return true;
     }
     return true;   // serveur tres rapide : on garde la derniere copie
+}
+
+std::vector<std::string> LuxLink::aov_labels() const
+{
+    std::vector<std::string> out;
+    std::lock_guard<std::mutex> lock(m_shm_mutex);
+    if (!m_view) return out;
+    MemoryBarrier();
+    const uint32_t n = *(volatile uint32_t *)(m_view + shm::OFF_NAOV);
+    if (n > shm::MAX_AOV || shm::HEADER + n * shm::AOV_ENTRY > m_shm_size) return out;
+    for (uint32_t i = 0; i < n; ++i) {
+        const char *e = (const char *)(m_view + shm::HEADER + i * shm::AOV_ENTRY);
+        out.push_back(std::string(e, strnlen(e, 32)));
+    }
+    return out;
+}
+
+bool LuxLink::read_aov(const std::string& label, int dw, int dh, std::vector<float>& planar,
+                       unsigned& channels) const
+{
+    channels = 0;
+    planar.clear();
+    std::lock_guard<std::mutex> lock(m_shm_mutex);
+    if (!m_view || dw <= 0 || dh <= 0) return false;
+    MemoryBarrier();
+    const uint32_t n = *(volatile uint32_t *)(m_view + shm::OFF_NAOV);
+    if (n == 0 || n > shm::MAX_AOV || shm::data0(n) > m_shm_size) return false;
+    const int sw = m_shm_w, sh = m_shm_h;
+    const size_t spx = (size_t)sw * sh;
+    for (uint32_t i = 0; i < n; ++i) {
+        const unsigned char *e = m_view + shm::HEADER + i * shm::AOV_ENTRY;
+        if (std::string((const char *)e, strnlen((const char *)e, 32)) != label) continue;
+        uint32_t ch;
+        uint64_t off;
+        memcpy(&ch, e + 32, 4);
+        memcpy(&off, e + 40, 8);
+        // Donnees venues d'un autre processus : bornes verifiees avant toute
+        // lecture (nombre de canaux, debut apres les beauty, fin dans le mapping).
+        if (ch == 0 || ch > 4) return false;
+        if (off < shm::data0(n) + 2 * spx * 16 || off > m_shm_size || spx * ch * 4 > m_shm_size - off) return false;
+        const float *src = (const float *)(m_view + off);
+        const size_t dpx = (size_t)dw * dh;
+        planar.assign(dpx * ch, 0.0f);
+        for (int y = 0; y < dh; ++y) {
+            const int sy = (int)(((long long)y * sh) / dh);   // ligne 0 = haut, comme le beauty
+            const float *row = src + (size_t)sy * sw * ch;
+            for (int x = 0; x < dw; ++x) {
+                const int sx = (sw == dw) ? x : (int)(((long long)x * sw) / dw);
+                const float *p = row + (size_t)sx * ch;
+                const size_t d = (size_t)y * dw + x;
+                for (unsigned c = 0; c < ch; ++c) {
+                    const float v = p[c];
+                    planar[c * dpx + d] = (v == v && v < 3.0e38f && v > -3.0e38f) ? v : 0.0f;
+                }
+            }
+        }
+        channels = ch;
+        return true;
+    }
+    return false;
 }
 
 // --- serveur ---------------------------------------------------------------
@@ -398,10 +499,32 @@ bool LuxLink::start_server(const std::string& python, const std::string& script,
 
     // Sorties du serveur dans un fichier : seul temoin si Python meurt avant
     // d'avoir pu parler sur la socket.
-    SECURITY_ATTRIBUTES sa = { sizeof(sa), nullptr, TRUE };
-    HANDLE logf = CreateFileW(widen(log_path).c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                              &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    // Revue L-13 : en AJOUT (plusieurs layers et les relances gardent leur
+    // trace) ; remis a zero au-dela de 20 Mo. L-14 : handle NON heritable par
+    // defaut, heritable seulement le temps du CreateProcess ci-dessous.
+    HANDLE logf = CreateFileW(widen(log_path).c_str(), FILE_APPEND_DATA | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (logf == INVALID_HANDLE_VALUE) logf = nullptr;
+    if (logf) {
+        LARGE_INTEGER sz;
+        if (GetFileSizeEx(logf, &sz) && sz.QuadPart > (20ll << 20)) {
+            CloseHandle(logf);
+            logf = CreateFileW(widen(log_path).c_str(), FILE_APPEND_DATA | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                               nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (logf == INVALID_HANDLE_VALUE) logf = nullptr;
+        }
+    }
+    if (logf) {
+        char line[160];
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        const int n = snprintf(line, sizeof(line), "\r\n===== %04d-%02d-%02d %02d:%02d:%02d serveur lance par le pid %lu, shm %s =====\r\n",
+                               st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
+                               (unsigned long)GetCurrentProcessId(), m_shm_name.c_str());
+        DWORD written = 0;
+        if (n > 0) WriteFile(logf, line, (DWORD)n, &written, nullptr);
+        SetHandleInformation(logf, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
+    }
 
     char args[64];
     // --parent-pid : le serveur s'arrete seul si Clarisse disparait (en plus
@@ -438,9 +561,10 @@ bool LuxLink::start_server(const std::string& python, const std::string& script,
     const DWORD flags = CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED
                       | (have_attrs ? EXTENDED_STARTUPINFO_PRESENT : 0);
     const BOOL ok = CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr,
-                                   logf && have_attrs ? TRUE : FALSE, flags,
+                                   logf ? TRUE : FALSE, flags,   // L-14 : sans liste, repli : heritage classique
                                    (LPVOID)env.c_str(), nullptr, &si.StartupInfo, &pi);
     if (have_attrs) DeleteProcThreadAttributeList(attrs);
+    if (logf) SetHandleInformation(logf, HANDLE_FLAG_INHERIT, 0);   // L-14
     if (!ok) {
         error = last_error_text("CreateProcess");
         if (logf) CloseHandle(logf);
@@ -455,11 +579,12 @@ bool LuxLink::start_server(const std::string& python, const std::string& script,
     }
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
-    m_process = pi.hProcess;
     m_pid = pi.dwProcessId;
     m_log_file = logf;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
+        m_process = pi.hProcess;
+        m_started = true;
         m_status = LuxStatus();
         m_status.process_alive = true;
         m_outbox.clear();
@@ -471,38 +596,40 @@ bool LuxLink::start_server(const std::string& python, const std::string& script,
 
 void LuxLink::stop_server()
 {
-    if (m_process) {
-        bool connected;
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            connected = m_status.connected;
-        }
-        if (connected) {
-            send("{\"op\":\"quit\"}");
-            // Une seconde pour fermer proprement (le serveur s'arrete aussi
-            // tout seul quand la connexion se ferme).
-            // Un Start() LuxCore en cours ne s'interrompt pas (~0,7 s mesure par
-            // la session serveur) : 3 s de grace avant de tuer par handle.
-            WaitForSingleObject((HANDLE)m_process, 3000);
-        }
+    HANDLE proc;
+    bool connected;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        proc = (HANDLE)m_process;
+        connected = m_status.connected;
+    }
+    if (proc && connected) {
+        send("{\"op\":\"quit\"}");
+        // Un Start() LuxCore en cours ne s'interrompt pas (~0,7 s mesure par
+        // la session serveur) : 3 s de grace.
+        WaitForSingleObject(proc, 3000);
+    }
+    // Revue L-3 : le fil d'entrees-sorties peut etre bloque dans un ::send
+    // (serveur fige, gros maillage en file). On tue le serveur AVANT de le
+    // joindre : la socket se ferme, send echoue, le fil sort. Par handle,
+    // jamais par nom : c'est NOTRE processus.
+    if (proc && WaitForSingleObject(proc, 0) == WAIT_TIMEOUT) {
+        TerminateProcess(proc, 1);
+        WaitForSingleObject(proc, 2000);
     }
     m_quit = true;
     m_cv.notify_all();
     if (m_thread.joinable()) m_thread.join();
-    if (m_process) {
-        // Par handle, jamais par nom : c'est NOTRE processus.
-        if (WaitForSingleObject((HANDLE)m_process, 0) == WAIT_TIMEOUT) {
-            TerminateProcess((HANDLE)m_process, 1);
-            WaitForSingleObject((HANDLE)m_process, 2000);
-        }
-        CloseHandle((HANDLE)m_process);
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_process) CloseHandle((HANDLE)m_process);
         m_process = nullptr;
+        m_started = false;
+        m_status.process_alive = false;
+        m_status.connected = false;
     }
     if (m_log_file) { CloseHandle((HANDLE)m_log_file); m_log_file = nullptr; }
     m_pid = 0;
-    std::lock_guard<std::mutex> lock(m_mutex);
-    m_status.process_alive = false;
-    m_status.connected = false;
 }
 
 void LuxLink::send(const std::string& header, std::vector<char> payload)
@@ -510,6 +637,12 @@ void LuxLink::send(const std::string& header, std::vector<char> payload)
     // En-tete et charge en deux morceaux de la file, envoyes l'un apres
     // l'autre : la charge (des dizaines de Mo pour un gros maillage) est
     // DEPLACEE jusqu'a la socket, jamais recopiee.
+    if (payload.size() > 0xFFFFFFFFull || header.size() > 0xFFFFFFFFull) {
+        // Revue L-9 : la longueur du contrat est un uint32.
+        push_message("message refuse : charge de " + std::to_string((unsigned long long)payload.size())
+                     + " octets, au-dela de 4 Gio (limite du protocole) -- objet trop gros, a decouper");
+        return;
+    }
     std::vector<char> head;
     head.reserve(8 + header.size());
     put_u32(head, (uint32_t)header.size());
@@ -574,6 +707,8 @@ void LuxLink::handle_incoming(const std::string& h)
         {
             std::lock_guard<std::mutex> lock(m_mutex);
             m_status.last_error = text;
+            m_status.last_failed_op = has_failed ? bad : std::string();
+            ++m_status.error_count;
         }
         push_message("serveur ERREUR : " + text);
     } else {

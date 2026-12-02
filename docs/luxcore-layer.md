@@ -1,14 +1,23 @@
 # `LayerLux` — le client Clarisse du pont LuxCore
 
 2026-12-02. Node Clarisse qui rend la scène par LuxCoreRender (GPU) et
-l'affiche, en interactif, dans l'Image View. Conforme au contrat
-`docs/contrat-pont-luxcore.md` v1 ; précisions demandées dans
-`docs/contract-changes.md`. Part de la sonde `LayerProbe`
-(`docs/rendu-interactif.md`), dont il garde la base `LayerScene` et la voie 1.
+l'affiche, en interactif, dans l'Image View, et rend en final (Render Manager,
+cnode). Conforme au contrat `docs/contrat-pont-luxcore.md` v3 ; précisions
+demandées dans `docs/contract-changes.md`.
 
-Code : `native/luxcore_layer/` · banc : `native/tests/luxcore_layer_run.py`
-(+ `luxcore_layer_check.py`, `luxcore_layer_fake_server.py`) · scène pour
-Clarisse ouvert : `native/tests/luxcore_layer_make_scene.py`.
+**Deux classes, un seul code** (depuis le 2026-12-02 soir, §14) :
+
+| Classe | Base C++ | AOV | Réglages LuxCore |
+|---|---|---|---|
+| **`LayerLux`** | `ModuleLayer3d` (Clarisse le traite comme un Layer 3D) | **AOV Editor natif** (renderer `RendererLux`) | sur le `RendererLux` assigné à l'attribut *Renderer* |
+| `LayerLuxSimple` (secours) | `ModuleLayerScene` | cases `aov_*` du layer | sur le layer |
+
+Si l'Image View ou la 3D View de Romain refusent `LayerLux`, on bascule sur
+`LayerLuxSimple` (même rendu, mêmes matériaux, mêmes AOV dans l'EXR).
+
+Code : `native/luxcore_layer/` · bancs : `native/tests/luxcore_layer_run.py`
+(§1) · scène pour Clarisse ouvert : `native/tests/luxcore_layer_make_scene.py`
+· procédure d'essai : §5.
 
 ---
 
@@ -29,30 +38,52 @@ Clarisse ouvert : `native/tests/luxcore_layer_make_scene.py`.
 | Soleil et lampe **contribuent** chacun (éteindre l'un change l'image) | **prouvé** (`--real`) |
 | `cone_angle` du spot : angle total Clarisse → demi-angle envoyé | **prouvé** (faux serveur : 40 → 20) |
 | Images débruitées du vrai serveur sous 8 spp | corrigé côté serveur depuis (plus vu au 2e passage) |
-| Affichage dans l'Image View de Clarisse ouvert | **à essayer** par Romain, §5 |
+| **`LayerLux` en `ModuleLayer3d`** : se crée, rend, batch, pannes, géométries — mêmes bancs verts que `LayerLuxSimple` | **prouvé** (cnode, §14) |
+| AOV choisis (`selected_aov_list`) → `outputs` → canaux du canvas → **EXR multicanal** (half/float du registre, lignes dans le bon sens, canaux retirés quand on décoche) | **prouvé** (faux serveur, OpenEXR) ; vrai serveur : `depth`, `albedo` |
+| `DEPTH` = profondeur **Z** caméra (pas une distance) | **prouvé** (vrai serveur : mur à 5 m, centre 4,999, coin 4,996 ; une distance donnerait 5,96) |
+| Matériaux `Lux*` (lecture générique) + natifs traduits, un `mesh` par shading group, overrides | **prouvé** (faux serveur) ; image du vrai serveur regardée (§16) |
+| Mattes (holdout / noir opaque) | **prouvé** (faux serveur) ; trou dans l'alpha et ombre conservée au vrai serveur |
+| Motion blur : clés en secondes, obturateur caméra | **prouvé** (faux serveur) ; image floue du vrai serveur regardée (§17, après correctif serveur) |
+| Interpréteur lu dans `clarisse_add_luxcore.json` (installeur) | **prouvé** (§15) |
+| Affichage dans l'Image View, AOV Editor, 3D View de Clarisse ouvert | **à essayer** par Romain, §5 |
 
 ---
 
 ## 1. Construction
 
 ```
-python build.py luxcore_layer           # -> native/build/luxcore_layer.dll
-python tests/luxcore_layer_run.py          # banc, faux serveur : 26 verdicts
-python tests/luxcore_layer_run.py --faults # pannes et orphelins : 20 verdicts (§8)
-python tests/luxcore_layer_run.py --perf   # scène d'1 M de triangles (§9)
-python tests/luxcore_layer_run.py --real  # vrai serveur luxcore/server/lux_server.py
+python native/tests/luxcore_layer_gen_cid.py     # regenere les deux CID (si la table d'AOV change)
+python native/build.py luxcore_layer             # -> native/build/luxcore_layer.dll (les deux classes)
+python native/tests/luxcore_layer_run.py          # faux serveur : 26 verdicts par classe
+python native/tests/luxcore_layer_run.py --faults # pannes et orphelins : 20 (§8)
+python native/tests/luxcore_layer_run.py --geo    # primitives, instances, cameras : 23 (§10-11)
+python native/tests/luxcore_layer_run.py --batch  # rendu final bloquant, cnode <projet>, AOV, echecs : 12 (§12, §19)
+python native/tests/luxcore_layer_run.py --aov    # AOV, materiaux, mattes, motion blur, json, L-4 : 38 (§14-17, §19)
+python native/tests/luxcore_layer_run.py --real   # vrai serveur : 25 (edits, calibrage, DEPTH)
+python native/tests/luxcore_layer_run.py --look   # vrai serveur : une image a regarder (§16)
+python native/tests/luxcore_layer_run.py --perf   # scene d'1 M de triangles (§9)
+python native/tests/luxcore_layer_mb_repro.py     # sans Clarisse : plantage du serveur sur mesh.motion (§17)
 ```
+
+Sans `--class`, le lanceur passe **les deux classes** l'une après l'autre
+(sorties dans `native/build/luxcore_layer_out/<classe>/`) et finit par
+`LayerLux VERT / LayerLuxSimple VERT`. `--class LayerLux` ou
+`--class LayerLuxSimple` n'en passe qu'une. Les scripts cnode chargent
+`luxcore_layer_common.py` (création du layer, de son `RendererLux`, réglages
+sur la bonne cible).
 
 `build.py` n'est pas modifié : `ws2_32.lib` est demandé par
 `#pragma comment(lib, ...)` dans `lux_link.cpp`.
 
-Trois fichiers :
-
-| | |
+| Fichier | |
 |---|---|
-| `luxcore_layer.cid` | classe `LayerLux` (base `LayerScene`) : `render_mode` (Interactif/Final), `caustics`, `halt_spp`, `server_python`, `server_state` (lecture seule), `log_messages` |
-| `luxcore_layer.cpp` | le module : lecture de la scène, différences, messages, `cb_get_image`, minuteur |
-| `lux_link.h/.cpp` | le côté système, **seul à inclure `<windows.h>`** : `CreateProcess`, socket, mémoire partagée, fil d'entrées-sorties, JSON minimal |
+| `luxcore_layer.cid` | **généré** : classe `LayerLux` (CID de base `LayerScene`) + groupes d'attributs de Layer3d recopiés (ceux que LuxCore ignore sont cachés ; restent `matte_objects`, `matte_color`, `matte_alpha`) + groupe `luxcore` : `render_mode`, `aov_interactive`, `server_state`, `log_messages` |
+| `luxcore_layer_simple.cid` | **généré** : `LayerLuxSimple` : `render_mode`, `caustics`, `halt_spp`, `halt_time`, `server_python` (vide = installeur), `server_state`, `log_messages` ; groupe `aov` : `aov_interactive`, une case `aov_<groupe>` par AOV de la table, `object_mask_id`, `material_mask_id` ; `matte_objects` |
+| `luxcore_layer.cpp` / `luxcore_layer_simple.cpp` | les deux classes (quelques lignes chacune) ; `on_register_module` déclare les deux |
+| `lux_layer_impl.h` | **le module**, template `LayerLuxT<Base>` : réglages, scène, différences, messages, minuteur, `cb_get_image`, AOV |
+| `lux_scene.h` | lecture de la scène : maillages (et shading groups), visibilités, **matériaux** (`MatExport`) |
+| `lux_link.h/.cpp` | le côté système, **seul à inclure `<windows.h>`** : processus, socket, mémoire partagée (et sa table d'AOV), JSON minimal |
+| `lux_font.h`, `lux_prims.h` | message dans l'image ; tessellation des primitives |
 
 ### Fonctionnement
 
@@ -236,36 +267,63 @@ contribuait environ 40 fois moins que le soleil : présente mais invisible.
 
 ## 5. Procédure d'essai pour Romain, dans Clarisse ouvert
 
-**Avant tout : enregistrer la scène en cours.**
+**Avant tout : enregistrer la scène en cours.** Rien à taper : tout se fait à la
+souris, sauf l'ouverture d'un script dans le Script Editor.
 
-1. **Relancer Clarisse** (une classe neuve n'est pas chargée à chaud). Le
-   chargement de `native\build` est automatique.
-   Contrôle : la dernière ligne de
-   `%APPDATA%\Isotropix\Clarisse\clarisse_add.log` cite `luxcore_layer.dll`.
-2. Ouvrir le **Script Editor**, **ouvrir** le fichier
-   `C:\Users\Anon\Desktop\ClarisseAdd\native\tests\luxcore_layer_make_scene.py`,
-   puis **l'exécuter** (Run). Rien à taper. Il crée `lux_camera`, `lux_ball`
-   (polysphère), `lux_floor`, `lux_lamp` et `lux_image` (960×540) avec un
-   layer `LayerLux`. Le log dit « LayerLux : scène d'essai prête ».
-3. Afficher **`lux_image` dans l'Image View**, ouvrir la fenêtre **Log**.
+### A. Monter la scène d'essai
 
-**Si ça marche** : après 2 à 5 s (démarrage de Python + LuxCore), l'image
-apparaît et s'affine seule ; l'attribut **Server State** du layer
-(`lux_image` → layer `layer_lux`, groupe *luxcore*) affiche « rendering,
-N spp, … ». La sphère est **grise mate** : les matériaux (verre compris) ne
-sont pas traduits en v1. Déplacer `lux_ball` : le log dit « mise à jour
-(salissure 0x1) : 1 message(s) » et l'image repart.
+1. **Relancer Clarisse** (une classe neuve n'est pas chargée à chaud).
+   Contrôle : la dernière ligne de `%APPDATA%\Isotropix\Clarisse\clarisse_add.log`
+   cite `luxcore_layer.dll`.
+2. **Script Editor** → *Open* →
+   `C:\Users\Anon\Desktop\ClarisseAdd\native\tests\luxcore_layer_make_scene.py`
+   → *Run*. Il crée `lux_camera`, une sphère de verre (`LuxMaterialGlass`), une
+   sphère rouge (`MaterialPhysicalStandard`), un sol en damier, une lampe, le
+   renderer `lux_renderer` (`RendererLux`) et `lux_image` (960×540) avec un layer
+   `LayerLux`. Le Log dit « LayerLux : scène d'essai prête ».
+3. Afficher **`lux_image` dans l'Image View** ; ouvrir la fenêtre **Log**.
 
-**Si ça échoue**, noter :
+### B. Ce qu'il faut regarder (c'est ce qu'aucun banc ne peut prouver)
+
+| # | Geste | Attendu |
+|---|---|---|
+| 1 | rien | après 2 à 5 s l'image LuxCore apparaît et s'affine ; *Server State* du layer : « rendering, N spp… » |
+| 2 | déplacer `lux_red` | l'image repart aussitôt ; le Log dit « mise à jour (salissure 0x1…) » |
+| 3 | changer `interiorior` de `lux_verre` (Shader Editor) | la réfraction change ; un seul message `material` |
+| 4 | **ouvrir la 3D View** | la scène s'affiche comme d'habitude, rien ne plante |
+| 5 | sélectionner le layer de `lux_image`, ouvrir l'**AOV Editor** | la liste de gauche montre `depth`, `albedo`, `world_normal`, `pbr_emission` et les `lux_*` ; glisser `depth` et `lux_light_group_0` à droite |
+| 6 | `render_mode` du layer → **Final** | l'image attend la fin du rendu (`halt_spp` du `lux_renderer`, 256), puis s'affiche |
+| 7 | sélecteur de canal de l'Image View | `depth`, `lux_light_group_0` apparaissent et montrent des valeurs (`lux_light_group_0` = `lux_lamp`, la 1re lumière ; le Log liste la correspondance) |
+| 8 | **Render Manager** : cocher `lux_image`, *save as* un EXR, lancer | l'EXR contient `R G B A`, `depth.Z`, `lux_light_group_0.*` |
+| 9 | Échap pendant un rendu Final | le layer rend la main avec l'image en cours |
+| 10 | supprimer `lux_image` | le processus `python.exe` du serveur disparaît |
+
+Réglages LuxCore (arrêt, caustiques, débruitage, interpréteur, ids des masques,
+**motion blur**) : sur `lux_renderer`, pas sur le layer.
+
+### C. Si quelque chose plante ou s'affiche mal : basculer en un clic
+
+Le risque connu (§14) : Clarisse traite `LayerLux` comme un Layer 3D, et
+l'Image View ou la 3D View pourraient essayer de piloter elles-mêmes son
+renderer. Dans ce cas :
+
+1. relancer Clarisse si elle a planté (noter la dernière ligne de
+   `%APPDATA%\Isotropix\Clarisse\luxcore_layer.log`) ;
+2. dans `luxcore_layer_make_scene.py`, remplacer `LUX_CLASS = "LayerLux"` par
+   `LUX_CLASS = "LayerLuxSimple"` (ou, sur une image existante, *Add Layer* →
+   `LayerLuxSimple`) et refaire A.2. Même rendu ; les AOV se cochent dans le
+   groupe **aov** du layer, les réglages LuxCore sont sur le layer.
+
+### D. En cas d'échec, noter
+
 - Server State reste « démarrage du serveur… » puis « lien coupé » → lire
-  `%APPDATA%\Isotropix\Clarisse\luxcore_server.log` (sortie du serveur) ;
-- l'image reste noire mais Server State avance → la vue ne redemande pas ;
-- l'image devient du bruit blanc en blocs juste après un déplacement → défaut
-  du débruiteur à très bas spp (§6), côté serveur, normalement corrigé ;
-- Clarisse plante → dernière ligne de `luxcore_layer.log`.
-
-Supprimer `lux_image` arrête le serveur (son processus `python.exe`
-disparaît).
+  `%APPDATA%\Isotropix\Clarisse\luxcore_server.log` ;
+- « interpréteur introuvable » → relancer l'installation (elle écrit
+  `%APPDATA%\Isotropix\Clarisse\clarisse_add_luxcore.json`) ;
+- l'image reste noire mais Server State avance → la vue ne redemande pas l'image ;
+- en rendu sur disque, une frame en échec (serveur impossible à lancer, `error`
+  du serveur) sort en **image noire transparente** avec une ligne `ERREUR
+  [LayerLux]` au Log (§19, L-5) : cnode, lui, sort quand même en code 0.
 
 ---
 
@@ -348,8 +406,9 @@ Le client continue d'envoyer le fov horizontal.
 
 Rapport LuxCore / Clarisse, sol / sphère : env 1,000 / 1,013 · distant
 0,990 / 1,010 · point 0,995 / 1,007 (rayons 0,005 et 0,5) · spot 1,063 /
-1,085. **Tous à moins de 9 %.** L'area était à 4,04 (A = 4 m²) et 16,1
-(A = 16 m²) : le serveur multipliait par l'aire au lieu de diviser, signalé.
+1,085 · area (plane, plane_r2) 1,010 / 1,080 et 1,009 / 1,082. **Tous à moins
+de 9 %** (l'area, un temps à 4,04, est corrigée au serveur : facteur 0,25,
+gain = I/A, `light_calibration.json`).
 Fond : Clarisse ne montre pas ses lumières à la caméra (`unseen_by_camera` =
 yes par défaut) ; le client envoie désormais `light.camera_visible`, au
 serveur de cacher l'environnement.
@@ -552,28 +611,229 @@ attendus et mesurés ; avancée 0,05 / 5,6 = 0,008929).
 - Non vérifiable sans interface : progression (`update_region` en tuiles) dans
   l'Image View en mode Final — non fait, le Final GUI bloque sans barre.
 
-## 13. État au 2026-12-02 soir et suite (pour la reprise)
+## 13. État au 2026-12-02 (nuit) et suite (pour la reprise)
 
-Bancs verts : faux serveur 26, `--faults` 20, `--geo` 23, `--batch` 6,
-`--perf` terminé, `--real` 20/24 (les 4 échecs = area au serveur, facteur 4
-constant signalé). Étapes faites de l'étude Render/AOV §7 : 1 (batch), 5
-(caméra : fit_mode, film_offset → `screen_window`, ortho `size` vertical,
-focale 0,05), 6 en partie (groupes de radiance, `visibility`, groupes du layer).
+Bancs verts, **pour les deux classes** (`LayerLux` et `LayerLuxSimple`) :
+faux serveur 26, `--faults` 20, `--geo` 23, `--batch` 12 (AOV dans les EXR de `cnode <projet>`, un seul final par frame, échecs L-5/L-6), `--aov` 38, `--real`
+25 (éditions vues, calibrage 14 régions à moins de 9 %, DEPTH en Z). Image
+`--look` regardée (§16). Étapes de l'étude Render/AOV §7 faites : 1 à 8 ; 9
+caduque (le serveur a mesuré que `visibility.indirect.*` ne fait rien dans
+LuxCore 2.11).
 
-À faire, dans l'ordre fixé par le maître :
-1. **Refonte en `ModuleLayer3d`** (variante B, `docs/clarisse-render-aov.md`
-   §2.6, `RendererLux` dans `native/luxcore_renderer/`, table §2.8) + AOV
-   (étape 4) ; **garder la variante actuelle sous le nom `LayerLuxSimple`**
-   (bascule en un clic), bancs pour les deux classes.
-2. `clarisse_add_luxcore.json` (installeur) : valeur par défaut de
-   `server_python` quand l'attribut est vide (règle dans
-   `docs/contract-changes.md`, entrée serveur « installation »), avec un cas au
-   banc.
-3. Matériaux v2.2–v2.4 (`docs/luxcore-materials.md`), shading groups → un
-   `mesh` par groupe (`PolyMesh::get_polygon_shading_groups`, `poly_mesh.h:210`).
-4. Mattes (étape 7), motion blur (étape 8). L'étape 9 (visibilités par
-   matériau) est caduque : le serveur a mesuré que `visibility.indirect.*` ne
-   change rien dans LuxCore 2.11.
-5. Serveur : `--parent-pid` déjà passé par le client ; `hello_ok.gpu` false →
-   afficher l'erreur dans l'image (pas encore lu par le client) ; `DEPTH` =
-   distance le long du rayon, à convertir en Z au layer (z = d·cos θ).
+Reste, hors de ce que le layer peut faire seul :
+1. **Serveur** : `render.denoise` ignoré ; `SAMPLECOUNT` non publié
+   (`contract-changes.md`, entrée « refonte AOV »).
+2. **Renderer** : ses groupes `lux_*` déclarés à l'enregistrement ne sont plus
+   dans le registre au rendu (le layer compense, §14).
+3. **Romain, dans Clarisse ouvert** : §5 (Image View, 3D View, AOV Editor,
+   sélecteur de canal, Render Manager). C'est le seul juge de la variante
+   `ModuleLayer3d` ; `LayerLuxSimple` est prête en cas de refus.
+4. Non fait : `hello_ok.gpu = false` n'est pas lu à part (l'`error` du serveur
+   s'affiche déjà dans l'image et le Log) ; les AOV ne sont pas
+   dé-prémultipliés à la main (Clarisse le fait sur les AOV, non mesuré sur
+   une silhouette) ; mémoire engagée fixe de ~283 Mo par layer (§9).
+
+---
+
+## 14. Refonte AOV : `LayerLux` en `ModuleLayer3d` (étude Render/AOV §2.6)
+
+**Pourquoi** : l'AOV Editor natif ne s'ouvre que sur un `ModuleLayer3d` et
+liste les AOV que le renderer du layer annonce (`cb_get_aovs`). Décision de
+Romain : AOV dans l'AOV Editor. Donc :
+
+- `LayerLux` = module C++ dérivé de `ModuleLayer3d` (disposition de l'en-tête
+  vérifiée par l'étude : 960 octets, comme le natif), CID qui recopie les
+  attributs de Layer3d (généré, `luxcore_layer_gen_cid.py`). Il hérite donc de
+  `selected_aov_list`, `enabled_aov_list`, `matte_objects`… ;
+- son renderer est un `RendererLux` (`native/luxcore_renderer/`) : l'AOV Editor
+  y trouve les 28 AOV de `luxcore_aov_table.h` ; les réglages LuxCore y sont
+  lus (`halt_spp`, `halt_time`, `caustics`, `caustics_idle_s`, `denoise`,
+  `server_python`, `object_mask_id`, `material_mask_id`, motion blur). Sans
+  `RendererLux` : valeurs par défaut et un avertissement dans le Log. Un
+  changement sur le renderer est relevé par le minuteur (4 fois par seconde) ;
+- `LayerLuxSimple` = l'ancienne base `ModuleLayerScene`, même code (template
+  `LayerLuxT<Base>`), AOV par cases `aov_<groupe>`.
+
+**Chemin d'un AOV** :
+1. liste voulue : `selected_aov_list[i]` dont `enabled_aov_list[i]` est vrai
+   (ou cases cochées) ; un nom hors table (AOV natif de Clarisse) → avertissement ;
+2. `render` porte `outputs: [{type}, {type, id}]` — en final et en batch
+   toujours, en interactif seulement si `aov_interactive` ;
+3. mémoire partagée dimensionnée par le client pour l'ancienne ET la nouvelle
+   table (le serveur rouvre le mapping à `hello` avec l'ancienne) ; `n_aov` et
+   les offsets sont relus dans l'en-tête à chaque image, bornes vérifiées ;
+4. canaux du canvas : noms lus dans le registre (`get_channel_names`), créés en
+   32 bits, écrits par `fill_tiles` ; l'EXR prend la profondeur **du groupe**
+   (mesuré : `depth.Z` FLOAT, `albedo.*`, `lux_*` HALF). `albedo.alpha`
+   (LuxCore n'a que RGB) = alpha du beauty. Le canvas est recréé quand la liste
+   change : un AOV décoché disparaît de l'image et de l'EXR (mesuré).
+
+**Piège mesuré** : les groupes `lux_*` que `RendererLux` déclare dans
+`on_register_module` ne sont plus dans le registre au moment du rendu ; seul
+`cb_get_aovs` (appelé par l'AOV Editor) les redéclare. `LayerLuxSimple` (sans
+AOV Editor) écrivait donc `depth`/`albedo` mais pas les `lux_*`. Le layer
+déclare lui-même un groupe manquant, avec les paramètres de la même table.
+
+**Banc `--aov`** (faux serveur qui publie, pour la sortie k, la valeur
+10(k+1)+canal, +0,5 dans le quart haut) : EXR relu par OpenEXR, 11 canaux
+vérifiés pour chaque classe, lignes dans le bon sens.
+
+## 15. Interpréteur de l'installeur
+
+`server_python` vide **ou** égal à l'ancienne valeur par défaut
+(`…\Python313\python.exe`) → `server_python` de
+`%APPDATA%\Isotropix\Clarisse\clarisse_add_luxcore.json` (écrit par
+`install.py`) ; fichier absent → l'ancienne valeur. `server_script` du même
+fichier est pris s'il existe (après `CLARISSE_LUX_SERVER_SCRIPT`). Le Log dit
+d'où vient l'interpréteur. Banc `--aov` : json pointant vers un chemin absent →
+« interpréteur introuvable : C:\nexistepas\python.exe » dans l'image ; json
+corrigé + un réglage touché → serveur lancé.
+
+## 16. Matériaux, shading groups, overrides, mattes (étapes 6-7, contrat v2.2-v2.4)
+
+**Affectation** (lue par attributs, mesurée par `luxcore_layer_mat_probe.py`) :
+`shading_groups` (noms) et `materials` (un objet par groupe,
+`default://material` si rien). Priorité : `override_material` du layer >
+`override_material` de l'objet > matériau du groupe. `shading_layer` du layer :
+non traduit (avertissement). Un objet à plusieurs groupes → **un `mesh` par
+groupe utilisé**, id `<objet>|<groupe>`, sommets compactés
+(`PolyMesh::get_polygon_shading_groups`). Instances : matériau du 1er groupe
+du prototype.
+
+**Lecture** (`lux_scene.h`, `MatExport`) : nodes `Lux*` par l'algorithme
+générique de `docs/luxcore-materials.md` (groupes `lux`/`lux_common`, `__`→`.`,
+`lux_optional`, `{"tex"}`, `{"mat"}`, chaînes vides omises) ; une référence de
+`mix`/`twosided`/`glossycoating` vide → gris + avertissement. Ordre : textures,
+puis matériaux en post-fixe, puis les maillages. Un matériau ou une texture
+n'est renvoyé que si son message change ; les inutilisés sont retirés.
+
+**Traduction des natifs (v2.4)** — noms d'attributs relevés dans cnode :
+
+| Clarisse | LuxCore |
+|---|---|
+| `MaterialPhysicalDiffuse` | `matte`, kd = `front_color` × `front_gain` |
+| `MaterialPhysicalStandard` | `disney` (basecolor = `diffuse_front_color` × strength, roughness = `specular_1_roughness`, specular = ½ `specular_1_strength`) ; si `transmission_strength` ≥ 0,5 → `glass`/`roughglass` (kt, kr, `transmission_index_of_refraction`) ; `emission_*` → `emission` |
+| `MaterialPhysicalDielectric` | `glass` / `roughglass` (kr, kt × gains, `index_of_refraction`, `roughness`) |
+| `MaterialPhysicalDisneyPrincipled` | `disney`, propriété pour propriété |
+| `MaterialPhysicalEmitter` | `matte` noir + `emission` = couleur × poids × 2^exposure |
+| `MaterialPhysicalShadowCatcher` | `matte` blanc + `shadowcatcher.enable` |
+| `MaterialPhysicalReflection` | `mirror` (rugosité 0) ou `metal2` + texture `fresnelcolor` |
+| `TextureMapFile` sur une entrée couleur | `imagemap` (gamma 1 pour .exr/.hdr/.tx, 2,2 sinon ; `uv_scale`) |
+| `TextureConstantColor` | `constfloat3` |
+| gain ≠ 1 sur une entrée texturée | texture `scale` intermédiaire |
+| `opacity` < 1 | `transparency.front` (une OPACITÉ dans LuxCore, sans inversion) |
+| autre | gris du serveur + avertissement nommant le node |
+
+Ces correspondances sont des approximations raisonnables (unités d'émission,
+Fresnel, SSS non calibrés contre le moteur de Clarisse).
+
+**Mattes** : `matte_objects` du layer et `matte_object` de chaque objet.
+Clarisse : `matte_alpha` 0 = trou dans le layer, 1 = noir opaque — **défaut 1
+sur un objet, 0 sur le layer**. LuxCore : `lux:holdout` (alpha 0, l'objet
+garde son ombre) ou `lux:matte_noir` ; valeurs intermédiaires et couleurs de
+matte non noires → le plus proche + avertissement. Piège de script :
+`matte_alpha` d'un objet est grisé tant que `matte_object` est faux, une
+valeur posée avant est ignorée.
+
+**Light linking** (`lights` d'un objet, `shadow_group` d'une lumière) : sans
+équivalent LuxCore, avertissement ; à refaire au compositing avec les AOV
+`lux_light_group_N` (le Log liste « groupe de lumières N = <lumière> » ; les
+1re lumière → `lux_light_group_0` (groupe de radiance LuxCore 1), jusqu'à 8
+lumières ; au-delà, pas d'AOV et un avertissement — revue L-19). `object_id` : un par objet (Log : « id d'objet LuxCore N »),
+pour `lux_object_id`/`lux_object_mask`.
+
+**Banc `--aov`** : 25 verdicts côté cnode (ordre textures/matériaux/maillages,
+glass générique, Diffuse + constante × gain, damier branché, Standard→disney,
+OBJ à 2 groupes → 2 meshes matA/matB, object_id partagé, édition d'un matériau
+→ un seul `material`, édition d'une texture → un seul `texture`, override du
+layer posé/retiré, matte posé/retiré, motion blur, AOV).
+
+**Image regardée** (`--look`, vrai serveur, 320×180) :
+`native/build/luxcore_layer_out/LayerLux/look_planche.png` — sphère de verre
+(réfraction du damier), sphère rouge (Standard → disney), sol en damier
+`Lux*`, boîte matte : noire dans le beauty, **trou dans l'alpha**, ombre
+conservée sur le sol.
+
+## 17. Motion blur (étape 8)
+
+Réglages : renderer du layer (RendererLux, ou tout RendererRaytracer pour
+`LayerLuxSimple`) — `motion_blur_mode` 2 ou 3 ; `motion_blur_settings` 1 =
+attributs du renderer (`sample_count`, `direction` −1/0/1, `length` en part de
+frame, `shutter_begin/end`), 0 = préférences du projet (lues sur `AppBase`,
+garde-fou si les valeurs sont absurdes). Sans renderer : pas de flou.
+
+Obturateur : frame évaluée (`AppBase::get_evaluation_frame`) → secondes par
+l'horloge du projet (`OfTime::frame_to_time`) ; intervalle de longueur
+`length × durée d'une frame`, arrière/centré/avant, puis réduit à
+`[shutter_begin, shutter_end]`. Clés : `get_global_matrix_at(t)` à N temps
+réguliers ; un objet immobile n'en reçoit pas. Messages : `mesh.motion` /
+`xform.motion` et `camera.shutter_open/close` (+ `camera.motion` si la caméra
+bouge). Des clés qui disparaissent → le maillage est renvoyé (un `xform` ne les
+efface pas côté serveur). Instances : pas de flou (avertissement). Pas de flou
+de déformation (LuxCore ne l'a pas).
+
+Banc `--aov` : sphère animée (clés ±10 m à ±10 frames), 3 clés sur une
+demi-frame centrée : temps −0,0104 / 0 / +0,0104 s à 24 i/s, x = −0,25 / 0 /
++0,25 — **le temps est bien en secondes** ; obturateur caméra identique ; flou
+coupé → sphère renvoyée sans clés.
+
+**Vrai serveur** : un temps, `lux_server.py` mourait sur tout `mesh.motion`
+(maillage d'origine libéré alors que LuxCore l'enveloppait dans un maillage en
+mouvement) ; corrigé côté serveur le 2026-12-02. La reproduction
+`native/tests/luxcore_layer_mb_repro.py` passe dans les 5 cas, et l'image
+`--look` avec flou a été regardée :
+`native/build/luxcore_layer_out/LayerLux/look_planche_flou.png` (sphère rouge
+étirée horizontalement, alpha adouci de même).
+
+## 18. Prises de banc (variables d'environnement)
+
+| Variable | Effet |
+|---|---|
+| `CLARISSE_LUX_SERVER_SCRIPT` | remplace `lux_server.py` (faux serveur) |
+| `CLARISSE_LUX_CONFIG` | remplace `%APPDATA%\…\clarisse_add_luxcore.json` |
+| `CLARISSE_LUX_ALLOW_SCENE_PYTHON` | `1` : accepte un `server_python` de scène (`python*.exe` seulement) ; posée par le lanceur, sauf au banc `--aov` |
+| `CLARISSE_LUX_SERVER_LOG` | journal du serveur ailleurs (le chemin par défaut est commun à tous les serveurs de la machine : deux bancs en parallèle s'écrasent leur journal) |
+| `CLARISSE_LUX_CNODE_INTERACTIVE` | cnode en interactif au lieu du final bloquant |
+| `LUX_LAYER_DIAG` | sonde des géométries (§10) |
+| `LUX_LAYER_CLASS`, `LUX_TESTS_DIR` | posées par le lanceur pour les scripts cnode |
+
+## 19. Revue indépendante (`docs/revue-luxcore.md`) : constats L-*
+
+| Réf. | Gravité | Traitement | Preuve |
+|---|---|---|---|
+| L-1 | critique | **corrigé** : vue de la mémoire partagée lue et (dé)mappée sous `m_shm_mutex` (`peek_frame`, `read_image`, `read_aov`, `create_shm`) | lecture du code ; bancs base (changement de résolution sous minuteur) verts. La course elle-même ne se provoque pas à coup sûr |
+| L-2 | majeur | **corrigé** : handle du processus lu, écrit, fermé sous `m_mutex` ; les autres fils lisent un drapeau atomique | bancs `--faults` (serveur tué, relances) |
+| L-3 | majeur | **corrigé** : `TerminateProcess` après la grâce de 3 s, **avant** de joindre le fil d'entrées-sorties (un `send` bloqué échoue alors) | `--faults` (destruction, serveur tué) |
+| L-4 | majeur | **corrigé** : `clarisse_add_luxcore.json` fait foi. Un `server_python` de scène différent n'est accepté que s'il désigne un `python*.exe` **et** qu'il figure dans la liste `allowed_python` du json (ou que la variable de banc `CLARISSE_LUX_ALLOW_SCENE_PYTHON=1` est posée) ; sinon il est **refusé** (Log, état du layer) et l'interpréteur du json sert. `server_script` ne vient jamais de la scène | `--aov` : cmd.exe refusé sans json ; `C:\Autre\python.exe` hors liste refusé avec json, pas de relance |
+| L-5 | majeur | **corrigé, avec une limite** : en batch, un final en échec rend « pas d'image » et une ligne `ERREUR` au Log. Clarisse écrit alors un fichier **noir transparent** (mesuré) et cnode sort en 0 : aucune API connue ne fait échouer le job depuis un layer | `--batch` : interpréteur introuvable et `error` serveur → EXR max 0, ERREUR au Log |
+| L-6 | majeur | **corrigé** : `wait_final` sort sur une `error` dont `failed_op` vaut `render` | `--batch` : faux serveur `render_error` → 4,5 s au lieu de 6 h |
+| L-7 | hypothèse | non changé : `done` compté + image publiée après la demande ; un id de requête demanderait le serveur | à voir si une animation batch écrit l'image d'avant |
+| L-8 | majeur | **non fait** : file d'envoi sans borne (défilement de timeline sur un gros maillage déformé) | à faire avec le serveur (remplacer un `mesh` en attente du même id) |
+| L-9 | majeur | **corrigé** : charge > 4 Gio refusée avec un message clair au Log | lecture |
+| L-10 | hypothèse | **atténué** : compteur d'évaluations en cours, attendu (30 s max) par le destructeur ; `wait_final` sort si le layer est détruit | à tester dans Clarisse (supprimer le layer pendant un Final) |
+| L-11 | hypothèse | **atténué** : l'ancien canvas est gardé un appel de plus avant libération | à tester dans Clarisse |
+| L-12 | mineur | **réglé par la refonte** : `on_attribute_change` ne prend plus aucun verrou (drapeaux atomiques) | — |
+| L-13 | mineur | **corrigé** : journal du serveur en ajout, une ligne d'en-tête par lancement, remis à zéro au-delà de 20 Mo ; `CLARISSE_LUX_SERVER_LOG` pour les bancs | — |
+| L-14 | mineur | **corrigé** : handle du journal héritable seulement le temps du `CreateProcess` ; repli explicite sans liste de handles | — |
+| L-15 | mineur | non fait (côté serveur : écouter sur le port 0 et publier le port) | — |
+| L-16 | mineur | **corrigé** : échec de `create_shm` au changement de résolution → réexport complet au prochain essai, raison affichée | — |
+| L-17 | mineur | **corrigé** : indices vérifiés sur tous les chemins, positions non finies → 0 (noté au Log) | — |
+| L-18 | mineur | **corrigé** : focale / ouvertures ≤ 0 → valeurs par défaut + avertissement | — |
+| L-19 | mineur | **corrigé** : `lux_light_group_k` = groupe de radiance k+1 = (k+1)-e lumière ; au-delà de 8, avertissement | `--aov`, `--batch` (`lux_light_group_0` dans l'EXR) |
+| L-20 | mineur | **réglé par la refonte** : table v2.7 lue, `n_aov` ≤ 64, canaux ≤ 4, offsets bornés en 64 bits, nom borné à 32 | `--aov` |
+| L-21 | mineur | **réglé par la refonte** : les réglages de RendererLux sont lus. Le `\` du CID de RendererLux (fichier de la session renderer) n'importe plus : avec le json de l'installeur, l'attribut n'est pas utilisé | — |
+| L-22 | mineur | **corrigé** : paires de substitution UTF-16 combinées | lecture |
+
+Étude méga-scènes (`docs/megascenes-luxcore.md` §5), côté layer :
+- **n° 1, double rendu** : corrigé. Un maillage n'est renvoyé que si son
+  empreinte change, et un final n'est pas relancé si rien n'a été envoyé
+  depuis le dernier final mené à `done` avec le même en-tête. Banc `--batch` :
+  1 rendu final par frame dans `cnode <projet>`.
+- **n° 3, matrices d'instances** : lues par `get_base_objects` /
+  `get_instances` / `get_instance_final_matrix` (ressources de l'arbre
+  réclamées d'abord), repli sur `get_geometries`. Banc `--geo` vert (positions
+  du scatterer et du combiner vérifiées) ; gain mémoire à 10⁷ instances non
+  remesuré ici.
+- **n° 4, erreur « scène trop grande »** : une `error` arrivée depuis la
+  dernière demande de rendu, sans image publiée depuis, est affichée dans
+  l'image (texte) et au Log ; en batch, L-5.

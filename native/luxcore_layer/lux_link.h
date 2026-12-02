@@ -36,6 +36,8 @@ struct LuxStatus {
     std::string luxcore_version;
     std::string devices;          // tel que recu (JSON brut)
     std::string last_error;
+    std::string last_failed_op;   // `failed_op` de la derniere error
+    unsigned long long error_count = 0;   // nombre d'`error` recues (wait_final : L-6)
     std::string failure;          // pourquoi le lien est tombe, si c'est le cas
 };
 
@@ -45,10 +47,26 @@ public:
     ~LuxLink();
 
     // --- memoire partagee (§3). Creee par le client, nom neuf a chaque fois.
-    bool create_shm(int width, int height, std::string& error);
+    // `bytes` : taille totale ; 0 = juste l'en-tete et les deux tampons beauty
+    // (v1). Avec des AOV (contrat v2.7), c'est le CLIENT qui dimensionne :
+    // voir shm_required.
+    bool create_shm(int width, int height, std::string& error, size_t bytes = 0);
     const std::string& shm_name() const { return m_shm_name; }
     int shm_width() const { return m_shm_w; }
     int shm_height() const { return m_shm_h; }
+    size_t shm_size() const { return m_shm_size; }
+    // Taille exigee par le serveur (lux_server.py layout/shm_size) pour
+    // n_aov sorties totalisant aov_channels canaux float32 : en-tete 64, table
+    // de 48 octets par AOV arrondie a 64, deux tampons RGBA, puis les AOV en
+    // simple tampon.
+    static size_t shm_required(int width, int height, unsigned n_aov, unsigned aov_channels);
+    // Un AOV publie : copie du plan `label` (table v2.7) reechantillonne a
+    // dw x dh, en plans separes (channels plans de dw*dh). Rend faux si
+    // l'AOV n'est pas dans la table ou si la table est incoherente.
+    bool read_aov(const std::string& label, int dw, int dh, std::vector<float>& planar,
+                  unsigned& channels) const;
+    // Libelles de la table d'AOV actuellement publiee (diagnostic).
+    std::vector<std::string> aov_labels() const;
     // Numero de la derniere image publiee (0 : aucune).
     unsigned long long peek_frame() const;
     // Copie la derniere image publiee, reechantillonnee au plus proche a
@@ -67,7 +85,9 @@ public:
                       const std::string& log_path, std::string& error);
     // `quit`, une seconde de grace, puis TerminateProcess sur NOTRE handle.
     void stop_server();
-    bool server_started() const { return m_process != nullptr; }
+    // Revue L-2 : le handle n'est lu, ecrit et ferme que sous m_mutex ; les
+    // autres fils ne voient que ce drapeau.
+    bool server_started() const { return m_started.load(); }
     int port() const { return m_port; }
     unsigned long process_id() const { return m_pid; }
 
@@ -94,7 +114,11 @@ private:
     void handle_incoming(const std::string& header);
     void close_shm();
 
-    // memoire partagee
+    // memoire partagee. Revue L-1 : la vue est demappee par le fil d'evaluation
+    // (changement de resolution) pendant que le minuteur (fil principal) la
+    // lit : toute lecture et tout (de)mappage passent sous m_shm_mutex.
+    mutable std::mutex m_shm_mutex;
+    void close_shm_locked();
     void *m_mapping = nullptr;
     unsigned char *m_view = nullptr;
     size_t m_shm_size = 0;
@@ -103,7 +127,8 @@ private:
     unsigned m_shm_counter = 0;
 
     // processus
-    void *m_process = nullptr;
+    void *m_process = nullptr;    // sous m_mutex (revue L-2)
+    std::atomic<bool> m_started{false};
     void *m_log_file = nullptr;
     unsigned long m_pid = 0;
     int m_port = 0;

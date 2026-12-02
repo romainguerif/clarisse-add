@@ -15,6 +15,7 @@ import ctypes.wintypes
 import os
 import re
 import time
+exec(open(os.path.join(os.environ["LUX_TESTS_DIR"], "luxcore_layer_common.py")).read())
 
 OUT = os.environ.get("CLARISSE_ADD_OUT", os.getcwd())
 SPANS = int(os.environ.get("LUX_PERF_SPANS", "708"))      # 708 x 708 x 2 ~ 1,0 M triangles
@@ -132,8 +133,7 @@ pump(0.1)
 res = image.get_attribute("resolution")
 res.set_long(640, 0)
 res.set_long(360, 1)
-ix.cmds.AddLayer(str(image) + ".layers", "LayerLux")
-layer = image.get_attribute("layers").get_object(0)
+layer = add_lux_layer(image)
 layer.get_attribute("active_camera").set_object(cam)
 
 step("export complet", lambda: None, wait=4.0)

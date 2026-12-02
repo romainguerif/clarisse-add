@@ -16,6 +16,7 @@ lumieres.
 """
 import os
 import time
+exec(open(os.path.join(os.environ["LUX_TESTS_DIR"], "luxcore_layer_common.py")).read())
 
 OUT = os.environ.get("CLARISSE_ADD_OUT", os.getcwd())
 W, H = 320, 180
@@ -76,9 +77,12 @@ def make_image(name, layer_class):
     if (res.get_long(0), res.get_long(1)) != (W, H):
         res.set_long(W, 0)
         res.set_long(H, 1)
-    ix.cmds.AddLayer(str(image) + ".layers", layer_class)
-    layers = image.get_attribute("layers")
-    layer = layers.get_object(layers.get_value_count() - 1)
+    if layer_class.startswith("LayerLux"):
+        layer = add_lux_layer(image)
+    else:
+        ix.cmds.AddLayer(str(image) + ".layers", layer_class)
+        layers = image.get_attribute("layers")
+        layer = layers.get_object(layers.get_value_count() - 1)
     layer.get_attribute("active_camera").set_object(cam)
     return image, layer
 
@@ -162,7 +166,7 @@ ix.cmds.DeleteItems([str(cimg)])
 pump(0.5)
 
 # --- 2. LuxCore ---------------------------------------------------------------
-limg, llayer = make_image("img_lux", "LayerLux")
+limg, llayer = make_image("img_lux", LAYER_CLASS)
 
 
 def spp():

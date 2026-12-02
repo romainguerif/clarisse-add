@@ -14,6 +14,7 @@ B. Le script marque image et layer `render_to_disk`, sauve le projet
 """
 import os
 import time
+exec(open(os.path.join(os.environ["LUX_TESTS_DIR"], "luxcore_layer_common.py")).read())
 
 OUT = os.environ.get("CLARISSE_ADD_OUT", os.getcwd())
 FULL = ix.api.ModuleImageQuality.QUALITY_FULL
@@ -48,10 +49,9 @@ setv(image, "resolution_multiplier", 2)
 res = image.get_attribute("resolution")
 res.set_long(320, 0)
 res.set_long(180, 1)
-ix.cmds.AddLayer(str(image) + ".layers", "LayerLux")
-layer = image.get_attribute("layers").get_object(0)
+layer = add_lux_layer(image)
 layer.get_attribute("active_camera").set_object(cam)
-setv(layer, "halt_spp", HALT)
+lux_set(layer, "halt_spp", HALT)
 
 say("--- A. evaluation bloquante dans cnode (render_mode laisse sur Interactif)")
 mod = image.get_module()
@@ -83,12 +83,22 @@ ix.save_image(handle, os.path.join(OUT, "batch_inscript"), 0, ix.api.ColorIO.get
 print("LUXIMG| batch_inscript fake")
 
 say("--- B. projet pour le rendu sur disque")
+# AOV choisis (AOV Editor / cases) : ils doivent sortir dans l'EXR du Render Manager
+lux_set_aovs(layer, ["depth", "lux_light_group_0"])
 for item, name in ((image, "image"), (layer, "layer")):
     setv(item, "render_to_disk", 1)
     setv(item, "save_as", os.path.join(OUT, "batch_%s" % name).replace("\\", "/"))
     setv(item, "first_frame", 1)
     setv(item, "last_frame", 1)
 ix.application.save_project(os.path.join(OUT, "batch.project"))
+# Revue L-5 : meme projet, interpreteur introuvable (sans json) -> le rendu
+# sur disque ne doit pas ecrire un fichier « reussi ».
+for item, name in ((image, "image"), (layer, "layer")):
+    setv(item, "save_as", os.path.join(OUT, "batch_fail_%s" % name).replace("\\", "/"))
+python_before = lux_get(layer, "server_python").get_string()
+lux_set(layer, "server_python", "C:\\introuvable\\python.exe")
+ix.application.save_project(os.path.join(OUT, "batch_fail.project"))
+lux_set(layer, "server_python", python_before)
 for item in (image, layer):
     setv(item, "render_to_disk", 0)
 say("projet sauve : %s" % os.path.join(OUT, "batch.project"))

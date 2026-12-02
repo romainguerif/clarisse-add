@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 import time
+exec(open(os.path.join(os.environ["LUX_TESTS_DIR"], "luxcore_layer_common.py")).read())
 
 OUT = os.environ.get("CLARISSE_ADD_OUT", os.getcwd())
 FAKE_LOG = os.environ.get("CLARISSE_LUX_FAKE_LOG", "")
@@ -117,10 +118,9 @@ pump(0.1)
 res = image.get_attribute("resolution")
 res.set_long(W, 0)
 res.set_long(H, 1)
-ix.cmds.AddLayer(str(image) + ".layers", "LayerLux")
-layer = image.get_attribute("layers").get_object(0)
+layer = add_lux_layer(image)
 layer.get_attribute("active_camera").set_object(cam)
-python = layer.get_attribute("server_python").get_string()
+python = lux_get(layer, "server_python").get_string()
 os.environ["CLARISSE_LUX_FAKE_FAULT"] = ""
 
 # --- 1. depart normal ------------------------------------------------------------
@@ -144,7 +144,7 @@ save("f2_apres_kill", "fake")
 say("--- 3. serveur qui meurt a chaque demarrage (python casse, port pris...)")
 # Un reglage touche remet a zero le compteur de morts (sinon la mort de
 # l'etape 2 compterait dans la fenetre de 60 s).
-ix.cmds.SetValue(str(layer) + ".halt_spp", ["300"])
+lux_set(layer, "halt_spp", 300)
 run_until(rendering, 10)
 os.environ["CLARISSE_LUX_FAKE_FAULT"] = "exit_on_start"
 n_before = len([e for e in journal() if e.get("fault") == "exit_on_start"])
@@ -160,18 +160,18 @@ save("f3_abandon", "message")
 # --- 4. un reglage touche relance ----------------------------------------------
 say("--- 4. reprise : l'utilisateur touche un reglage")
 os.environ["CLARISSE_LUX_FAKE_FAULT"] = ""
-ix.cmds.SetValue(str(layer) + ".caustics", ["1"])
+lux_set(layer, "caustics", 1)
 ok = run_until(rendering, 30)
 verdict(ok, "relance apres changement de reglage : '%s'" % state())
 save("f4_reprise", "fake")
 
 # --- 5. interpreteur introuvable ------------------------------------------------
 say("--- 5. interpreteur introuvable")
-ix.cmds.SetValue(str(layer) + ".server_python", ["C:\\introuvable\\python.exe"])
+lux_set(layer, "server_python", "C:\\introuvable\\python.exe")
 ok = run_until(lambda: "introuvable" in state(), 15)
 verdict(ok, "message clair : '%s'" % state())
 save("f5_python_absent", "message")
-ix.cmds.SetValue(str(layer) + ".server_python", [python])
+lux_set(layer, "server_python", python)
 ok = run_until(rendering, 30)
 verdict(ok, "interpreteur remis, rendu repris : '%s'" % state())
 
@@ -185,7 +185,7 @@ pump(0.5)
 verdict(ok, "rendu avec un serveur qui publie des NaN : '%s'" % state())
 save("f6_nan", "finite")
 os.environ["CLARISSE_LUX_FAKE_FAULT"] = ""
-ix.cmds.SetValue(str(layer) + ".caustics", ["0"])     # remet le compteur de morts a zero
+lux_set(layer, "caustics", 0)     # remet le compteur de morts a zero
 
 # --- 7. flux corrompu ---------------------------------------------------------------
 say("--- 7. le serveur envoie une trame de taille absurde")

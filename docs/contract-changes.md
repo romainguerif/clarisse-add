@@ -353,3 +353,106 @@ fichier ; idem `server_script` (après `CLARISSE_LUX_SERVER_SCRIPT`, qui reste
 prioritaire pour les bancs). Fichier absent ou illisible → valeur du CID
 (comportement actuel). Le fichier n'est écrit que si pyluxcore est réellement
 installé dans ce Python : sa présence garantit un serveur lançable.
+
+## 2026-12-02 (nuit) — session layer — refonte AOV, matériaux, mattes, motion blur : ce que le client envoie
+
+Tout est vérifié au faux serveur (banc `luxcore_layer_run.py --aov`, deux
+classes) et, sauf le point 6, au vrai serveur. Détails : `docs/luxcore-layer.md` §14-§18.
+
+1. **`render`** porte toujours `outputs` (liste, vide possible), `caustics_idle_s`
+   et **`denoise`** (bool, attribut `denoise` du RendererLux). Demande au
+   serveur : honorer `denoise = false` (aujourd'hui ignoré, le serveur débruite
+   selon sa propre règle).
+2. **`outputs`** : objets `{type}` / `{type, id}` comme au §8 de l'étude ; demandés
+   en final et en batch toujours, en interactif seulement si l'attribut
+   `aov_interactive` du layer est coché. Le client dimensionne la mémoire
+   partagée pour l'ancienne ET la nouvelle table (le serveur rouvre le mapping
+   à `hello` avec l'ancienne) et relit `n_aov` dans l'en-tête à chaque image.
+   **`SAMPLECOUNT`** (AOV `lux_samplecount` de la table) n'est pas dans
+   `AOV_CHANNELS` du serveur : le client ne le demande pas (avertissement).
+   Demande : l'ajouter côté serveur, ou retirer `lux_samplecount` de la table.
+3. **Groupes de lumières** : le client numérote `light.group` à partir de 1 ;
+   `lux_light_group_0` (RADIANCE_GROUP 0) ne reçoit donc que l'émission des
+   matériaux sans `emission.id`. Le Log liste « groupe de lumières N = <lumière> ».
+4. **`mesh.object_id`** : un entier par objet Clarisse (à partir de 1, stable pour
+   la vie du layer), partagé par ses sous-maillages (shading groups) ; aussi sur
+   `instances`. Le Log liste « id d'objet LuxCore N = <objet> ».
+5. **Matériaux réservés** : `lux:holdout` (`matte`, kd 0, `holdout.enable`
+   true) pour les mattes à alpha 0 (trou) et `lux:matte_noir` (`matte`, kd 0)
+   pour les mattes opaques (`matte_alpha` 1, défaut d'un objet Clarisse).
+6. **`mesh.motion` / `xform.motion`** : clés `{time, matrix}` en secondes (temps
+   Clarisse), N = `motion_blur_sample_count` (2 à 16), + `camera.shutter_open/close`.
+   **Le vrai serveur meurt** (code 0xC0000409, rien dans son journal) dès qu'un
+   `mesh` porte `motion` en rendu final ; l'obturateur caméra seul passe.
+   Reproduction sans Clarisse : `native/tests/luxcore_layer_mb_repro.py`
+   (note `lux-layer_vers_serveur_motionblur.md` dans le dossier de notes, session
+   serveur prévenue).
+7. **Pour la session renderer (`native/luxcore_renderer/`)** : les groupes `lux_*`
+   déclarés dans `on_register_module` ne sont plus dans le registre au moment du
+   rendu (mesuré avec `LayerLuxSimple`, sans AOV Editor) ; seul `cb_get_aovs` les
+   redéclare. Le layer les déclare donc lui-même s'ils manquent, depuis la même
+   table (`luxcore_aov_table.h`) : déclaration identique, l'ordre n'importe pas.
+8. **Prises de banc** côté client (à ajouter au §1 avec `CLARISSE_LUX_SERVER_SCRIPT`) :
+   `CLARISSE_LUX_CONFIG` (chemin de `clarisse_add_luxcore.json`) et
+   `CLARISSE_LUX_SERVER_LOG` (journal du serveur, pour ne pas écraser celui
+   d'une autre session : le chemin par défaut est commun à tous les serveurs).
+
+## 2026-12-02 — session étude (méga-scènes) — op `group` pour l'imbrication
+
+Mesures et détail : `docs/megascenes-luxcore.md` §7. La forme LuxCore `group`
+(`scene.shapes.G.<i>.shape` / `.<i>.transformation`, un groupe peut contenir
+un groupe) **fusionne** ses membres en un maillage (~45 o/triangle) mais
+divise le nombre d'objets LuxCore : sur le cas imbriqué 100 × 100 × 1 000,
+226 s / 33 Go (serveur actuel, aplati) → 1,5 s / 1,5 Go (prototype pyluxcore).
+
+1. **Nouvel op `group`** `{id, members: [{shape: <id de forme ou de groupe>,
+   count: n}, …], material?}` + tableau `matrices` (f32, 16 × Σn, convention
+   des matrices du contrat ; matrice de chaque membre **relative au
+   groupe**). Le serveur pose `scene.shapes.<g>.type = group`, `.<i>.shape`,
+   `.<i>.transformation`, et garde la table id → forme comme pour `shape`.
+2. **`instances.shape`** peut désigner un `group`.
+3. `delete` d'un `group` encore utilisé → `error` ; un `group` modifié →
+   reconstruction des `instances` qui l'utilisent (comme pour `shape`).
+4. **Règle côté layer** : un arbre intérieur (scatterer d'un scatterer…)
+   devient un `group` si (instances × triangles du prototype) reste sous un
+   budget (proposé : 10 M triangles, ~0,5 Go) ; sinon il est aplati comme
+   aujourd'hui. Un groupe = un matériau, un id d'objet, une visibilité.
+
+## 2026-12-02 (nuit, suite) — session layer — revue L-*, suites
+
+1. **`mesh.motion`** (point 6 ci-dessus) : corrigé côté serveur ; la
+   reproduction `native/tests/luxcore_layer_mb_repro.py` passe en entier et
+   l'image floue du vrai serveur est correcte. Rien à changer au contrat.
+2. **Groupes de lumières (revue L-19)** : `light.group` reste ≥ 1 ; c'est la
+   correspondance AOV qui change : `lux_light_group_k` (table 0..7) = sortie
+   `RADIANCE_GROUP` d'id **k+1** = (k+1)-e lumière. Le point 3 de l'entrée
+   précédente (« groupe 0 vide ») est caduc.
+3. **Interpréteur (revue L-4)** : la règle de l'entrée « installation » est
+   durcie : quand `clarisse_add_luxcore.json` existe, son `server_python` fait
+   foi ; un attribut de scène différent n'est accepté que s'il désigne un
+   `python*.exe` listé dans `allowed_python` (nouvelle clé optionnelle du json,
+   liste de chemins, à écrire par l'installeur si besoin) ou sous la variable de
+   banc `CLARISSE_LUX_ALLOW_SCENE_PYTHON=1` ; sinon refusé (Log).
+4. **Batch en échec (revue L-5)** : le layer rend « pas d'image » + `ERREUR`
+   au Log ; Clarisse écrit alors un EXR noir transparent et cnode sort en 0.
+   Pour une ferme : chercher `ERREUR [LayerLux]` dans le journal du job.
+5. **Toujours ouverts** : L-7 (identifiant de requête dans `render`/`status`
+   pour ne jamais écrire l'image d'avant), L-8 (file d'envoi bornée), L-15
+   (port choisi par le serveur et publié dans le mapping) — tous trois
+   demandent le serveur.
+
+## 2026-12-02 (soir) — session serveur — méga-scènes : ce que fait le serveur
+
+1. **`group`** implémenté tel que proposé ci-dessus. Précision à graver :
+   matrices des membres **relatives au groupe, en repère Clarisse** (le
+   serveur ne les passe pas en Z haut : seule la matrice de l'objet qui porte
+   le groupe l'est). Cycle → `error` ; `delete` d'une forme ou d'un groupe
+   utilisé par un ensemble OU un autre groupe → `error` ; redéfinition →
+   groupes dépendants refusionnés en cascade et ensembles reconstruits.
+2. **`instances` par blocs** : aucun changement de protocole. Le client
+   envoie toujours toutes les matrices ; le serveur ne touche qu'aux instances
+   changées.
+3. **Garde-fou RAM** : nouvelle `error` « scène trop grande pour LuxCore :
+   … » sur `instances`, `mesh`, `shape` ou `group`. Le client l'affiche comme
+   les autres ; rien n'est construit.
+4. `opencl.outofcore.enable = 0` toujours.

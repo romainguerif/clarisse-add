@@ -1,0 +1,216 @@
+class "LayerLuxSimple" "LayerScene" {
+    #version 0.2
+    doc "Rendu GPU par LuxCoreRender, interactif dans l'Image View et final (Render Manager, cnode). Le layer lance un serveur LuxCore dans un processus a part (Python + pyluxcore), lui envoie la scene (geometries, instances, materiaux, camera active, lumieres du layer) puis seulement ce qui change. L'image revient par memoire partagee et s'affine toute seule. Documentation : docs/luxcore-layer.md. Variante sans AOV Editor : AOV et reglages sur le layer lui-meme."
+    attribute_group "luxcore" {
+        long "render_mode" {
+            doc "Interactif : le rendu repart a chaque changement de la scene et s'affine sans fin.\nFinal : rend jusqu'a Halt Spp echantillons par pixel (ou Halt Time) ; l'evaluation de l'image ATTEND la fin du rendu.\n\nRendu sur disque (cnode, Render Manager en batch) : toujours en Final, quel que soit ce reglage. Dans Clarisse ouvert, choisir Final avant de lancer le Render Manager, sinon c'est l'image du moment qui est ecrite."
+            preset "Interactif" "0"
+            preset "Final" "1"
+            output "image"
+            value 0
+        }
+        bool "caustics" {
+            doc "Caustiques par PhotonGI (verre, eau). En interactif, elles se calculent quand la scene ne bouge plus depuis une seconde ; toute nouvelle edition les suspend."
+            output "image"
+            value no
+        }
+        long "halt_spp" {
+            doc "Mode Final : nombre d'echantillons par pixel ou le rendu s'arrete (0 = pas de limite en echantillons)."
+            numeric_range yes 0 1000000
+            ui_range yes 16 4096
+            output "image"
+            value 256
+        }
+        double "halt_time" {
+            doc "Mode Final : duree maximale du rendu, en secondes (0 = pas de limite de temps). Le rendu s'arrete a la premiere des deux limites."
+            numeric_range yes 0 1000000
+            ui_range yes 0 3600
+            output "image"
+            value 0
+        }
+        string "server_python" {
+            doc "L'interpreteur Python qui porte pyluxcore. Vide : celui choisi a l'installation (%APPDATA%\\Isotropix\\Clarisse\\clarisse_add_luxcore.json). Le changer relance le serveur."
+            output "image"
+            value ""
+        }
+        string "server_state" {
+            doc "Etat du serveur LuxCore, mis a jour par le layer : demarrage, connecte, rendu, echantillons par pixel, dernier message d'erreur. Lecture seule."
+            read_only yes
+            output "none"
+            value "arrete"
+        }
+        bool "log_messages" {
+            doc "Ecrit dans le log chaque message envoye au serveur (op, id, tailles)."
+            output "none"
+            value no
+        }
+    }
+    attribute_group "aov" {
+        bool "aov_interactive" {
+            doc "Demande aussi les AOV pendant le rendu interactif (sinon seulement en Final et en rendu sur disque). Chaque AOV coute une copie par image publiee."
+            output "image"
+            value no
+        }
+        bool "aov_depth" {
+            doc "AOV Profondeur : sortie LuxCore DEPTH, canaux du groupe depth dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_albedo" {
+            doc "AOV Albedo : sortie LuxCore ALBEDO, canaux du groupe albedo dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_world_normal" {
+            doc "AOV Normale d'ombrage, monde : sortie LuxCore SHADING_NORMAL, canaux du groupe world_normal dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_pbr_emission" {
+            doc "AOV Emission : sortie LuxCore EMISSION, canaux du groupe pbr_emission dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_position" {
+            doc "AOV LuxCore : position monde : sortie LuxCore POSITION, canaux du groupe lux_position dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_geometry_normal" {
+            doc "AOV LuxCore : normale geometrique, monde : sortie LuxCore GEOMETRY_NORMAL, canaux du groupe lux_geometry_normal dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_direct_diffuse" {
+            doc "AOV LuxCore : diffus direct : sortie LuxCore DIRECT_DIFFUSE, canaux du groupe lux_direct_diffuse dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_indirect_diffuse" {
+            doc "AOV LuxCore : diffus indirect : sortie LuxCore INDIRECT_DIFFUSE, canaux du groupe lux_indirect_diffuse dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_direct_glossy" {
+            doc "AOV LuxCore : brillant direct : sortie LuxCore DIRECT_GLOSSY, canaux du groupe lux_direct_glossy dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_indirect_glossy" {
+            doc "AOV LuxCore : brillant indirect : sortie LuxCore INDIRECT_GLOSSY, canaux du groupe lux_indirect_glossy dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_indirect_specular" {
+            doc "AOV LuxCore : speculaire indirect : sortie LuxCore INDIRECT_SPECULAR, canaux du groupe lux_indirect_specular dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_caustic" {
+            doc "AOV LuxCore : caustiques (PhotonGI) : sortie LuxCore CAUSTIC, canaux du groupe lux_caustic dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_irradiance" {
+            doc "AOV LuxCore : irradiance : sortie LuxCore IRRADIANCE, canaux du groupe lux_irradiance dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_direct_shadow" {
+            doc "AOV LuxCore : masque d'ombre directe : sortie LuxCore DIRECT_SHADOW_MASK, canaux du groupe lux_direct_shadow dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_indirect_shadow" {
+            doc "AOV LuxCore : masque d'ombre indirecte : sortie LuxCore INDIRECT_SHADOW_MASK, canaux du groupe lux_indirect_shadow dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_object_id" {
+            doc "AOV LuxCore : id d'objet : sortie LuxCore OBJECT_ID, canaux du groupe lux_object_id dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_material_id" {
+            doc "AOV LuxCore : id de materiau : sortie LuxCore MATERIAL_ID, canaux du groupe lux_material_id dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_object_mask" {
+            doc "AOV LuxCore : masque de l'objet object_mask_id : sortie LuxCore OBJECT_ID_MASK, canaux du groupe lux_object_mask dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_material_mask" {
+            doc "AOV LuxCore : masque du materiau material_mask_id : sortie LuxCore MATERIAL_ID_MASK, canaux du groupe lux_material_mask dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_samplecount" {
+            doc "AOV LuxCore : echantillons par pixel : sortie LuxCore SAMPLECOUNT, canaux du groupe lux_samplecount dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_0" {
+            doc "AOV LuxCore : groupe de lumieres 0 : sortie LuxCore RADIANCE_GROUP (id 0), canaux du groupe lux_light_group_0 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_1" {
+            doc "AOV LuxCore : groupe de lumieres 1 : sortie LuxCore RADIANCE_GROUP (id 1), canaux du groupe lux_light_group_1 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_2" {
+            doc "AOV LuxCore : groupe de lumieres 2 : sortie LuxCore RADIANCE_GROUP (id 2), canaux du groupe lux_light_group_2 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_3" {
+            doc "AOV LuxCore : groupe de lumieres 3 : sortie LuxCore RADIANCE_GROUP (id 3), canaux du groupe lux_light_group_3 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_4" {
+            doc "AOV LuxCore : groupe de lumieres 4 : sortie LuxCore RADIANCE_GROUP (id 4), canaux du groupe lux_light_group_4 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_5" {
+            doc "AOV LuxCore : groupe de lumieres 5 : sortie LuxCore RADIANCE_GROUP (id 5), canaux du groupe lux_light_group_5 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_6" {
+            doc "AOV LuxCore : groupe de lumieres 6 : sortie LuxCore RADIANCE_GROUP (id 6), canaux du groupe lux_light_group_6 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        bool "aov_lux_light_group_7" {
+            doc "AOV LuxCore : groupe de lumieres 7 : sortie LuxCore RADIANCE_GROUP (id 7), canaux du groupe lux_light_group_7 dans l'image et l'EXR."
+            output "image"
+            value no
+        }
+        long "object_mask_id" {
+            doc "Id d'objet LuxCore de l'AOV lux_object_mask (le Log liste les ids des objets)."
+            numeric_range yes 0 2147483647
+            output "image"
+            value 0
+        }
+        long "material_mask_id" {
+            doc "Id de materiau LuxCore de l'AOV lux_material_mask."
+            numeric_range yes 0 2147483647
+            output "image"
+            value 0
+        }
+    }
+    attribute_group "rendering>visibility" {
+        group "matte_objects" {
+            doc "Objets detoures (holdout LuxCore : noir, alpha 0)."
+            filter "SceneObject"
+            input "shading" "motion" "geometry"
+            dirtiness_pass_through yes
+            value ""
+        }
+    }
+}

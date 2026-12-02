@@ -43,6 +43,16 @@ if FAULT.startswith("garbage_once:"):
     if not os.path.exists(_marker):
         open(_marker, "w").close()
         GARBAGE = True
+# Canaux par sortie, comme AOV_CHANNELS de lux_server.py.
+AOV_CHANNELS = {
+    "RGBA": 4, "ALPHA": 1, "DEPTH": 1, "SHADING_NORMAL": 3, "GEOMETRY_NORMAL": 3,
+    "POSITION": 3, "DIRECT_DIFFUSE": 3, "INDIRECT_DIFFUSE": 3, "DIRECT_GLOSSY": 3,
+    "INDIRECT_GLOSSY": 3, "INDIRECT_SPECULAR": 3, "EMISSION": 3, "CAUSTIC": 3,
+    "ALBEDO": 3, "AVG_SHADING_NORMAL": 3, "IRRADIANCE": 3, "UV": 2,
+    "OBJECT_ID": 1, "MATERIAL_ID": 1, "OBJECT_ID_MASK": 1, "MATERIAL_ID_MASK": 1,
+    "DIRECT_SHADOW_MASK": 1, "INDIRECT_SHADOW_MASK": 1, "RADIANCE_GROUP": 3,
+}
+AOV_ENTRY = 48
 BACKGROUND = (0.25, 0.5, 0.75, 1.0)
 TOP = (1.0, 0.0, 0.0, 1.0)
 HEADER = 64
@@ -174,11 +184,30 @@ def validate(h, payload, state):
             errs.append("id absent")
         if op in ("mesh", "xform", "camera", "light"):
             check_matrix(h, errs)
+        if op in ("mesh", "xform") and "motion" in h:
+            mo = h["motion"]
+            if not (isinstance(mo, list) and len(mo) >= 2):
+                errs.append("motion : au moins 2 cles")
+            else:
+                times = [k.get("time") for k in mo]
+                if not all(is_num(t) for t in times) or times != sorted(times) or len(set(times)) != len(times):
+                    errs.append("motion : temps croissants attendus %r" % times)
+                for k in mo:
+                    check_matrix(k, errs)
+                info["motion_t"] = [round(m["matrix"][3], 4) for m in mo if isinstance(m.get("matrix"), list) and len(m["matrix"]) == 16]
+                info["motion_times"] = times
+        if op == "delete":
+            for key in ("materials", "textures"):
+                state.setdefault(key, set()).discard(h.get("id"))
         if op == "mesh":
             if "subdiv" in h and not (isinstance(h["subdiv"], int) and 1 <= h["subdiv"] <= 6):
                 errs.append("subdiv : entier 1..6 attendu")
             if "material" not in h or not (h["material"] is None or isinstance(h["material"], str)):
                 errs.append("material doit etre present (null ou id)")
+            elif isinstance(h["material"], str) and h["material"] not in state.setdefault("materials", set()):
+                errs.append("material %r inconnu (le materiau doit partir avant le mesh)" % h["material"])
+            if "object_id" in h and not (isinstance(h["object_id"], int) and h["object_id"] >= 1):
+                errs.append("object_id : entier >= 1")
             arrs = check_arrays(h, payload, errs)
             check_geometry(arrs, errs)
             if "points" in arrs:
@@ -221,10 +250,48 @@ def validate(h, payload, state):
             errs.append("caustics doit etre un booleen")
         if "halt_spp" in h and not isinstance(h["halt_spp"], int):
             errs.append("halt_spp")
+        if h.get("mode") == "final" and not (h.get("halt_spp") or h.get("halt_time")):
+            errs.append("render final : halt_spp et/ou halt_time obligatoire")
+        outs = h.get("outputs", [])
+        if not isinstance(outs, list):
+            errs.append("outputs : liste attendue")
+            outs = []
+        for o in outs:
+            if not (isinstance(o, dict) and o.get("type") in AOV_CHANNELS):
+                errs.append("sortie inconnue %r" % (o,))
+            elif o["type"] in ("RADIANCE_GROUP", "OBJECT_ID_MASK", "MATERIAL_ID_MASK") and not isinstance(o.get("id"), int):
+                errs.append("sortie %s sans id" % o["type"])
+        info["outputs"] = [o.get("type") + ("_%d" % o["id"] if isinstance(o, dict) and "id" in o else "") for o in outs if isinstance(o, dict) and o.get("type")]
     elif op in ("stop", "quit"):
         pass
     elif op in ("material", "texture"):
-        errs.append("le client v1 ne doit pas envoyer %s" % op)
+        if not state["open"]:
+            errs.append("%s hors d'un lot begin/end" % op)
+        if not isinstance(h.get("id"), str):
+            errs.append("id absent")
+        props = h.get("props")
+        if not isinstance(props, dict) or not isinstance(props.get("type"), str) or not props["type"]:
+            errs.append("props.type absent")
+            props = {}
+        for k, v in props.items():
+            if isinstance(v, dict):
+                if "tex" in v:
+                    if v["tex"] not in state.setdefault("textures", set()):
+                        errs.append("%s : texture %r inconnue (doit partir avant)" % (k, v["tex"]))
+                elif "mat" in v:
+                    if v["mat"] not in state.setdefault("materials", set()):
+                        errs.append("%s : materiau %r inconnu (doit partir avant)" % (k, v["mat"]))
+                else:
+                    errs.append("%s : objet inattendu %r" % (k, v))
+            elif isinstance(v, list):
+                if not all(is_num(x) for x in v):
+                    errs.append("%s : liste non numerique" % k)
+            elif not (is_num(v) or isinstance(v, (bool, str))):
+                errs.append("%s : valeur %r" % (k, v))
+            if v != v:
+                errs.append("%s : NaN" % k)
+        state.setdefault("textures" if op == "texture" else "materials", set()).add(h.get("id"))
+        info["props"] = props
     else:
         errs.append("op inconnu %r" % op)
     return errs, info
@@ -242,19 +309,56 @@ class Fake(object):
         self.final_halt = None      # rendu final en cours : spp a atteindre
         self.final_restart = False
         self.quit = False
+        self.aovs = []              # [(label, canaux)] : sorties du dernier render
+        self.data0 = HEADER
+
+    def layout(self, aovs, w, h):
+        n = len(aovs)
+        data0 = HEADER if n == 0 else (HEADER + AOV_ENTRY * n + 63) // 64 * 64
+        return data0, data0 + 2 * w * h * 16 + sum(w * h * c * 4 for _, c in aovs)
 
     def open_shm(self, name, w, h):
-        size = HEADER + 2 * w * h * 16
+        """Comme lux_server.py : ouvre le mapping a la taille qu'exigent les AOV
+        courants. Un mapping trop petit leve une erreur (le client dimensionne)."""
+        data0, size = self.layout(self.aovs, w, h)
         if self.mm is not None:
             self.mm.close()
-        self.mm = mmap.mmap(-1, size, tagname=name)
+            self.mm = None
+        try:
+            self.mm = mmap.mmap(-1, size, tagname=name)
+        except OSError as e:
+            journal({"event": "shm", "name": name, "ok": False, "error": "mapping trop petit : %d octets exiges (%s)" % (size, e)})
+            self.send({"op": "error", "msg": "mapping trop petit, required_bytes=%d" % size, "failed_op": "hello"})
+            return
         magic = bytes(self.mm[0:8])
         sw, sh, ch = struct.unpack_from("<III", self.mm, 8)
         self.w, self.h = w, h
         self.shm_name = name
         self.frame = struct.unpack_from("<Q", self.mm, 24)[0]
+        self.write_table()
         journal({"event": "shm", "name": name, "magic": magic.decode("latin-1"), "header_size": [sw, sh, ch],
-                 "hello_size": [w, h], "ok": magic == b"LUXSHM01" and (sw, sh, ch) == (w, h, 4)})
+                 "hello_size": [w, h], "bytes": size, "aovs": [a for a, _ in self.aovs],
+                 "ok": magic == b"LUXSHM01" and (sw, sh, ch) == (w, h, 4)})
+
+    def write_table(self):
+        self.data0, off = self.layout([], self.w, self.h)[0], 0
+        self.data0 = self.layout(self.aovs, self.w, self.h)[0]
+        off = self.data0 + 2 * self.w * self.h * 16
+        self.aov_offsets = []
+        for i, (label, c) in enumerate(self.aovs):
+            struct.pack_into("<32sIIQ", self.mm, HEADER + i * AOV_ENTRY, label.encode("ascii"), c, 0, off)
+            self.aov_offsets.append(off)
+            off += self.w * self.h * c * 4
+        struct.pack_into("<I", self.mm, 40, len(self.aovs))
+
+    def aov_bytes(self, k, c):
+        """AOV k a c canaux : valeur 10(k+1)+i au canal i, +0.5 dans le quart
+        haut (pour verifier l'ordre des lignes cote Clarisse)."""
+        top_rows = max(1, self.h // 4)
+        base = [10.0 * (k + 1) + i for i in range(c)]
+        top = array.array("f", [v + 0.5 for v in base] * self.w).tobytes()
+        rest = array.array("f", base * self.w).tobytes()
+        return top * top_rows + rest * (self.h - top_rows)
 
     def image_bytes(self):
         if FAULT == "nan":
@@ -271,8 +375,12 @@ class Fake(object):
         front = struct.unpack_from("<I", self.mm, 20)[0] & 1
         back = 1 - front
         plane = self.w * self.h * 16
-        off = HEADER + back * plane
+        off = self.data0 + back * plane
         self.mm[off:off + plane] = self.image_bytes()
+        for k, (label, c) in enumerate(self.aovs):
+            data = self.aov_bytes(k, c)
+            o = self.aov_offsets[k]
+            self.mm[o:o + len(data)] = data
         struct.pack_into("<II", self.mm, 32, spp, 0)       # spp, flags
         struct.pack_into("<I", self.mm, 20, back)          # front
         self.frame += 1
@@ -347,7 +455,8 @@ class Fake(object):
                 for k in ("id", "kind", "mode", "caustics", "halt_spp", "width", "height", "shm", "fov_deg",
                           "intensity", "color", "cone_deg", "size", "file", "material", "camera_visible", "subdiv", "shape",
                           "kind", "ortho_width", "fstop", "focus_distance", "lens_radius", "blades", "visibility", "group",
-                          "screen_window"):
+                          "screen_window", "object_id", "shutter_open", "shutter_close", "denoise", "caustics_idle_s",
+                          "outputs", "halt_time"):
                     if k in head:
                         entry[k] = head[k]
                 if head.get("op") in ("mesh", "xform", "camera", "light"):
@@ -366,7 +475,20 @@ class Fake(object):
                         journal({"event": "fault", "fault": "garbage"})
                         with send_lock:
                             self.conn.sendall(struct.pack("<II", 0x7FFFFFFF, 0x7FFFFFFF) + b"x" * 64)
-                elif op == "render" and head.get("mode") == "final":
+                if op == "render" and not errs:
+                    wanted = []
+                    for o in head.get("outputs", []):
+                        label = o["type"] if "id" not in o else "%s_%d" % (o["type"], o["id"])
+                        wanted.append((label[:31], AOV_CHANNELS[o["type"]]))
+                    if wanted != self.aovs:
+                        self.aovs = wanted
+                        self.open_shm(self.shm_name, self.w, self.h)
+                if op == "render" and FAULT == "render_error":
+                    # banc L-6 : le serveur vivant refuse le rendu
+                    journal({"event": "fault", "fault": "render_error"})
+                    self.send({"op": "error", "msg": "rendu refuse (panne simulee)", "failed_op": "render"})
+                    continue
+                if op == "render" and head.get("mode") == "final":
                     self.final_halt = int(head.get("halt_spp") or 256)
                     self.final_restart = True
                     self.publish_until = 0

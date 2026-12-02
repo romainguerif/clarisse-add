@@ -15,6 +15,7 @@ import math
 import os
 import subprocess
 import time
+exec(open(os.path.join(os.environ["LUX_TESTS_DIR"], "luxcore_layer_common.py")).read())
 
 OUT = os.environ.get("CLARISSE_ADD_OUT", os.getcwd())
 FAKE_LOG = os.environ.get("CLARISSE_LUX_FAKE_LOG", "")
@@ -139,9 +140,9 @@ def edits(entries):
 
 # --- 1. chargement ---------------------------------------------------------
 classes = ix.application.get_factory().get_classes()
-found = classes.exists("LayerLux")
-dso = classes.get("LayerLux").get_dso_filename() if found else ""
-verdict(found and dso.lower().endswith("luxcore_layer.dll"), "classe LayerLux declaree par %s" % dso)
+found = classes.exists(LAYER_CLASS)
+dso = classes.get(LAYER_CLASS).get_dso_filename() if found else ""
+verdict(found and dso.lower().endswith("luxcore_layer.dll"), "classe %s declaree par %s" % (LAYER_CLASS, dso))
 if not found:
     raise SystemExit
 
@@ -178,10 +179,8 @@ if (res.get_long(0), res.get_long(1)) != (W, H):
     res.set_long(W, 0)
     res.set_long(H, 1)
 say("image : resolution=%d x %d" % (res.get_long(0), res.get_long(1)))
-ix.cmds.AddLayer(str(image) + ".layers", "LayerLux")
-layers = image.get_attribute("layers")
-layer = layers.get_object(0) if layers.get_value_count() else None
-verdict(layer is not None and layer.get_class_name() == "LayerLux",
+layer = add_lux_layer(image)
+verdict(layer is not None and layer.get_class_name() == LAYER_CLASS,
         "layer cree : %s" % (layer.get_full_name() if layer else "aucun"))
 if layer is None:
     raise SystemExit
@@ -392,10 +391,10 @@ change("sol supprime",
        lambda: ix.cmds.DeleteItems([str(floor)]),
        lambda g: edits(g) == ["delete"] and [e for e in msgs(g) if e["op"] == "delete"][0].get("id") == floor_id)
 change("caustiques activees",
-       lambda: ix.cmds.SetValue(str(layer) + ".caustics", ["1"]),
+       lambda: lux_set(layer, "caustics", 1),
        lambda g: ops(g) == ["render"] and msgs(g)[0].get("caustics") is True)
 change("mode final, 64 spp",
-       lambda: (ix.cmds.SetValue(str(layer) + ".halt_spp", ["64"]), ix.cmds.SetValue(str(layer) + ".render_mode", ["1"])),
+       lambda: (lux_set(layer, "halt_spp", 64), ix.cmds.SetValue(str(layer) + ".render_mode", ["1"])),
        lambda g: ops(g)[-1:] == ["render"] and msgs(g)[-1].get("mode") == "final" and msgs(g)[-1].get("halt_spp") == 64)
 
 

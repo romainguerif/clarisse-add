@@ -10,6 +10,7 @@ import json
 import math
 import os
 import time
+exec(open(os.path.join(os.environ["LUX_TESTS_DIR"], "luxcore_layer_common.py")).read())
 
 FAKE_LOG = os.environ.get("CLARISSE_LUX_FAKE_LOG", "")
 FULL = ix.api.ModuleImageQuality.QUALITY_FULL
@@ -115,8 +116,7 @@ ix.cmds.AddValues([str(comb) + ".objects"], [str(box)])
 ix.cmds.AddValues([str(comb) + ".objects"], [str(poly)])
 
 image = ix.cmds.CreateObject("img", "Image", "Global", ctx)
-ix.cmds.AddLayer(str(image) + ".layers", "LayerLux")
-layer = image.get_attribute("layers").get_object(0)
+layer = add_lux_layer(image)
 layer.get_attribute("active_camera").set_object(cam)
 J = Journal()
 
