@@ -81,3 +81,16 @@ maître avant de déclarer fini :
 
 Ce qui ne peut pas être prouvé sans Romain : le comportement dans Clarisse
 ouvert sur ses propres scènes. Il reste la dernière étape.
+
+## Point du 2026-12-02 soir
+
+- Commités et vérifiés : serveur v3 + installeur (32d352f, 6328eda, 68fd6f4),
+  calibrage area (a3d7496, `--real` 24/24), matériaux (9c31647),
+  RendererLux (e4edf86), layer batch (1a38700).
+- Revue indépendante `docs/revue-luxcore.md` : à corriger avant la
+  production. M-* → session lux-materiaux (en cours). L-* (dont **L-1
+  critique** : lecture de la mémoire partagée sans verrou pendant un
+  changement de résolution) → **en tête** de la nouvelle session layer.
+- Ancienne session lux-layer saturée, arrêtée ; nouvelle session
+  `lux-layer-2` proposée (task_09964493), reprise par `docs/luxcore-layer.md` §13.
+- etude-render-aov : mesure des méga-scènes (`docs/megascenes-luxcore.md`).
