@@ -525,3 +525,24 @@ avec `gain = intensity × 4 / A`, l'area sortait 4,04 fois trop forte pour
 fausse. `light_calibration.json` porte maintenant `area = 0,25` : au total,
 `gain = intensity / A`. Les autres types sont à moins de 9 % de Clarisse
 (env 1,00, distant 0,99, point 1,00, spot 1,06–1,09 au centre du faisceau).
+
+## Correctif : plantage sur `mesh` avec `motion` (2026-12-02)
+
+**Signalé par la session layer :** un `mesh` portant `motion` faisait mourir
+le serveur au rendu final (0xC0000409, journal vide) ; repro
+`native/tests/luxcore_layer_mb_repro.py`.
+
+**Cause :** pour un objet à clés de mouvement, LuxCore enveloppe le maillage
+dans un maillage « en mouvement ». `RemoveUnusedMeshes`, appelé par le serveur
+après chaque `mesh`, jugeait le maillage d'origine inutilisé et le détruisait
+alors qu'il restait référencé. OptiX lisait ensuite de la mémoire libérée
+(« illegal memory access », CUDA 700) et le processus était tué. Mon banc ne le
+voyait pas : il posait le mouvement par `xform`, un chemin qui ne nettoie pas.
+
+**Correctif :** le nettoyage des maillages est suspendu tant qu'un objet a des
+clés de mouvement. Les anciennes versions de maillage restent alors en mémoire
+jusqu'à ce qu'il n'y ait plus de flou.
+
+**Vérifié :** les 5 cas de la repro passent (base, objet, caméra, les deux,
+interactif) ; `geo_check.py` a un cas de régression (`mesh` créé avec `motion`,
+final, objet flou) ; les 8 bancs repassent.

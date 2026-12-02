@@ -15,7 +15,11 @@ Cas :
   4. visibility.reflections = false au-dessus d'un sol miroir : LuxCore 2.11 n'a
      pas de reglage par objet (mesure : visibility.indirect.* du materiau ne
      change pas le reflet) -> le serveur le dit par un log warn, l'objet et son
-     reflet restent, aucune erreur.
+     reflet restent, aucune erreur ;
+  5. mesh cree D'EMBLEE avec motion (pas par xform), obturateur 0..0,02 s, rendu
+     final : le serveur vit et rend (regression du plantage CUDA 700 / 0xC0000409
+     signale par la session layer : RemoveUnusedMeshes detruisait le maillage
+     source d'un objet en mouvement).
 Images : out/geo_*.png. Code 0 = tout passe.
 """
 import json
@@ -215,6 +219,24 @@ def main():
         F.check("visibility.reflections=false -> log warn (non gere par LuxCore), objet visible",
                 bool(warn) and reds[False][1] > 0.003,
                 "%s ; reflet rouge %.4f -> %.4f" % (warn[:1] and warn[0]["msg"][:80], reds[True][0], reds[False][0]))
+
+        # --- 5. mesh cree d'emblee avec motion, puis final
+        c.send({"op": "begin"})
+        c.send({"op": "camera", "matrix": F.look_at((0, 9, 9), (0, 0, 0)), "fov_deg": 60,
+                "shutter_open": 0.0, "shutter_close": 0.02})
+        c.send({"op": "mesh", "id": "boule_mobile", "matrix": mat_rows(0, 1.0, 1.5), "material": "mat/rouge",
+                "object_id": 5, "motion": [{"time": 0.0, "matrix": mat_rows(-0.5, 1.0, 1.5)},
+                                           {"time": 0.02, "matrix": mat_rows(0.5, 1.0, 1.5)}]},
+               [("points", "f32", sp2), ("triangles", "u32", st2), ("normals", "f32", sn2)])
+        c.send({"op": "end"})
+        img9, dt9 = final(c, shm, MASK5)
+        alive = proc.poll() is None
+        mk = shm.read_aov("OBJECT_ID_MASK_5")[:, :, 0] if alive else None
+        partiel = float(((mk > 0.1) & (mk < 0.9)).sum()) / max(1, int((mk > 0.02).sum())) if alive else 0
+        png(img9, "mesh_motion_direct")
+        F.check("mesh cree avec motion -> rendu final sans plantage, objet flou",
+                alive and c.last_status and c.last_status.get("state") == "done" and partiel > 0.3,
+                "serveur vivant %s, part de pixels partiels %.2f" % (alive, partiel))
 
         errs = [m for m in c.logs if m.get("op") == "error"]
         F.check("pas d'autre erreur", len(errs) == 1, str(errs[1:2]))

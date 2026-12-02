@@ -274,6 +274,7 @@ class LuxServer:
         self.shapes = {}         # id forme -> nom de forme LuxCore (shape / instances)
         self.inst_sets = {}      # id ensemble -> {shape, material, visibility, oid, matrices, objs}
         self.inst_version = {}
+        self.motion_objects = set()  # objets a cles de mouvement (voir cleanup_meshes)
         self.mesh_version = {}
         self.materials = set()   # ids client de materiaux definis
         self.textures = set()
@@ -1144,7 +1145,15 @@ class LuxServer:
 
     def cleanup_meshes(self):
         """RemoveUnusedMeshes effacerait une forme pas encore utilisee par un
-        ensemble d'instances : on ne l'appelle que si toutes le sont."""
+        ensemble d'instances : on ne l'appelle que si toutes le sont.
+        Ni tant qu'un objet a des cles de mouvement : LuxCore enveloppe alors son
+        maillage dans un maillage « en mouvement », et RemoveUnusedMeshes detruit
+        le maillage d'origine encore reference -> OptiX lit de la memoire liberee
+        (CUDA 700, processus tue en 0xC0000409 ; trouve par la session layer,
+        native/tests/luxcore_layer_mb_repro.py). Les anciennes versions de
+        maillage restent alors en memoire jusqu'a ce qu'il n'y ait plus de flou."""
+        if self.motion_objects:
+            return
         used = {st["shape"] for st in self.inst_sets.values()}
         if all(sc in used for sc in self.shapes):
             self.scene.RemoveUnusedMeshes()
@@ -1251,6 +1260,7 @@ class LuxServer:
             self.scene.DeleteObject(s)
             self.obj_material.pop(cid, None)
             self.obj_matrix.pop(cid, None)
+            self.motion_objects.discard(cid)
         elif k == "light":
             self.scene.DeleteLight(s)
             self.env_hidden.discard(cid)
@@ -1296,6 +1306,10 @@ class LuxServer:
         self.obj_shape[cid] = (mname, matname)
         p = self.object_props(s, mname, matname, lm)
         self.object_motion(p, s, head.get("motion"))
+        if head.get("motion"):
+            self.motion_objects.add(cid)
+        else:
+            self.motion_objects.discard(cid)
         # visibilites (v2.7) : LuxCore 2.11 sait cacher un objet a la camera
         # (scene.objects.<n>.camerainvisible) ; pas d'equivalent par objet pour les ombres.
         # camera_invisible : alias propose par docs/clarisse-render-aov.md.
@@ -1339,6 +1353,7 @@ class LuxServer:
             mname, matname = self.obj_shape[cid]
             p = self.object_props(s, mname, matname, lm)
             self.object_motion(p, s, head["motion"])
+            self.motion_objects.add(cid)
             for k, v in self.obj_extra.get(cid, {}).items():
                 p.Set(pyluxcore.Property("scene.objects.%s.%s" % (s, k), [v]))
             self.scene.Parse(p)
@@ -1869,7 +1884,7 @@ def main():
                     help="s'arreter si ce processus (le client) disparait")
     a = ap.parse_args()
     global LUXLOG_TO_TRACE
-    LUXLOG_TO_TRACE = a.lux_log
+    LUXLOG_TO_TRACE = a.lux_log or os.environ.get("LUX_SERVER_LUX_LOG") == "1"
     if a.port <= 0:
         raise SystemExit("--port doit etre > 0")
     if a.log:
