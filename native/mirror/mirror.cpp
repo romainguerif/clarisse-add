@@ -32,78 +32,13 @@
 
 #include <curve_core.h>
 
+#include <vector>
+#include <map>
+#include <utility>
+#include <cmath>
+
 #include <mirror.cma>
 
-// Helper pour quantifier une position (pour le weld)
-static inline int64_t
-quantize_coord(double v, double threshold)
-{
-    return static_cast<int64_t>(v / threshold);
-}
-
-// Helper pour creer une cle de quantisation (pour le weld)
-// Utilise une grille 3D pour identifier les sommets proches
-struct QuantizedKey {
-    int64_t x, y, z;
-};
-
-static inline uint64_t
-hash_key(const QuantizedKey& k)
-{
-    return (static_cast<uint64_t>(k.x) << 40ull) ^
-           (static_cast<uint64_t>(k.y) << 20ull) ^
-           (static_cast<uint64_t>(k.z));
-}
-
-static inline bool
-keys_equal(const QuantizedKey& a, const QuantizedKey& b)
-{
-    return a.x == b.x && a.y == b.y && a.z == b.z;
-}
-
-// Union-find pour le weld
-class VertexWelder {
-public:
-    struct VertexInfo {
-        QuantizedKey key;
-        unsigned int root;
-    };
-
-    VertexWelder(double threshold) : m_threshold(threshold) {}
-
-    // Trouver le root avec path compression
-    unsigned int find(unsigned int v, CoreArray<VertexInfo>& info) {
-        if (info[v].root != v) {
-            info[v].root = find(info[v].root, info);
-        }
-        return info[v].root;
-    }
-
-    // Union par rang
-    void unite(unsigned int a, unsigned int b, CoreArray<VertexInfo>& info,
-               CoreArray<int>& rank) {
-        unsigned int ra = find(a, info);
-        unsigned int rb = find(b, info);
-        if (ra == rb) return;
-
-        if (rank[ra] < rank[rb]) {
-            info[ra].root = rb;
-        } else {
-            info[rb].root = ra;
-            if (rank[ra] == rank[rb]) rank[ra]++;
-        }
-    }
-
-    // Calculer la cle d'un sommet
-    void compute_key(unsigned int v, const CoreArray<GMathVec3d>& verts,
-                     CoreArray<VertexInfo>& info) {
-        info[v].key.x = quantize_coord(verts[v][0], m_threshold);
-        info[v].key.y = quantize_coord(verts[v][1], m_threshold);
-        info[v].key.z = quantize_coord(verts[v][2], m_threshold);
-    }
-
-    double m_threshold;
-};
 
 class MirrorModule : public ModulePolymesh {
 public:
@@ -252,76 +187,144 @@ private:
 
         // La docs du cid dit : la normale "normalise d'elle-meme" ; vnorm
         // renvoie (0,0,1) si nulle, donc le cas degenerate est couvert.
-        p.normal = vnorm(p.normal);
+        p.normal = curve_core::vnorm(p.normal);
         return p;
     }
 
-    // Intersecter une arête avec le plan z=0 (dans l'espace miroir local)
-    // Retourne true si intersection existe, avec le facteur t dans [0,1]
-    static bool
-    intersect_edge(const GMathVec3f& a, const GMathVec3f& b, float& t)
+    // Une face en cours : indices dans la liste de sommets de travail.
+    typedef std::vector<unsigned int> Poly;
+
+    static GMathVec3d
+    lerp3(const GMathVec3d& a, const GMathVec3d& b, double t)
     {
-        // Plan z=0, on cherche l'intersection de l'arête [a,b]
-        // L'edge est (1-t)*a + t*b
-        // On veut z = 0
-        // (1-t)*a[2] + t*b[2] = 0
-        // t = a[2] / (a[2] - b[2])
-        float dz = a[2] - b[2];
-        if (fabs(dz) < 1e-6f) return false; // Edge parallele au plan
-        t = a[2] / dz;
-        return t >= 0.0f && t <= 1.0f;
+        return curve_core::vlerp(a, b, t);
     }
 
-    // Clamper une face par le plan z=0 (Sutherland-Hodgman par face)
-    // Retourne le nombre de sommets valides (peut etre < 3 pour une face invalide)
-    static unsigned int
-    clamp_face(const GMathVec3f* verts_in, unsigned int n_in,
-               GMathVec3f* verts_out)
+    // Etape 4 : coupe chaque polygone par le demi-plan (p-c).n >= 0
+    // (Sutherland-Hodgman). Les sommets gardes sont reindexes, les points
+    // d'intersection sont partages par arete (cache sur la paire d'indices).
+    static void
+    clip_mesh(const std::vector<GMathVec3d>& pv, const std::vector<Poly>& pf,
+              const GMathVec3d& c, const GMathVec3d& n,
+              std::vector<GMathVec3d>& ov, std::vector<Poly>& of_)
     {
-        if (n_in == 0) return 0;
+        std::vector<double> dist(pv.size());
+        for (size_t i = 0; i < pv.size(); i++)
+            dist[i] = curve_core::vdot(curve_core::vsub(pv[i], c), n);
 
-        unsigned int n_out = 0;
+        const unsigned int NONE = 0xFFFFFFFFu;
+        std::vector<unsigned int> remap(pv.size(), NONE);
+        std::map<std::pair<unsigned int, unsigned int>, unsigned int> cut;
 
-        // Pour chaque sommet, on garde celui qui a z >= 0
-        // Si un sommet a z < 0, on l'intersectl avec les arêtes precedentes
-
-        bool inside_prev = (verts_in[(n_in - 1) % n_in][2] >= 0.0f);
-
-        for (unsigned int i = 0; i < n_in; i++) {
-            bool inside_curr = (verts_in[i][2] >= 0.0f);
-
-            if (inside_curr) {
-                // Tombe dans le demi-plan - garder
-                if (!inside_prev) {
-                    // Passage par le plan - ajouter intersection
-                    float t;
-                    if (intersect_edge(verts_in[(n_in - 1) % n_in], verts_in[i], t)) {
-                        GMathVec3f p = verts_in[(n_in - 1) % n_in] * (1.0f - t) +
-                                       verts_in[i] * t;
-                        verts_out[n_out++] = p;
+        for (size_t f = 0; f < pf.size(); f++) {
+            const Poly& in = pf[f];
+            const size_t k = in.size();
+            Poly out;
+            for (size_t i = 0; i < k; i++) {
+                const unsigned int a = in[i];
+                const unsigned int b = in[(i + 1) % k];
+                const bool ain = dist[a] >= 0.0;
+                const bool bin = dist[b] >= 0.0;
+                if (ain) {
+                    if (remap[a] == NONE) {
+                        remap[a] = (unsigned int)ov.size();
+                        ov.push_back(pv[a]);
                     }
+                    out.push_back(remap[a]);
                 }
-                verts_out[n_out++] = verts_in[i];
-            } else {
-                // Sort du demi-plan
-                if (inside_prev) {
-                    // Passage par le plan - ajouter intersection
-                    float t;
-                    if (intersect_edge(verts_in[(n_in - 1) % n_in], verts_in[i], t)) {
-                        GMathVec3f p = verts_in[(n_in - 1) % n_in] * (1.0f - t) +
-                                       verts_in[i] * t;
-                        verts_out[n_out++] = p;
+                if (ain != bin) {
+                    const std::pair<unsigned int, unsigned int> key(
+                        a < b ? a : b, a < b ? b : a);
+                    std::map<std::pair<unsigned int, unsigned int>,
+                             unsigned int>::iterator it = cut.find(key);
+                    if (it == cut.end()) {
+                        // t calcule dans le sens (min -> max) pour que les
+                        // deux faces voisines trouvent le meme point.
+                        const unsigned int lo = key.first, hi = key.second;
+                        const double t = dist[lo] / (dist[lo] - dist[hi]);
+                        it = cut.insert(std::make_pair(
+                                 key, (unsigned int)ov.size())).first;
+                        ov.push_back(lerp3(pv[lo], pv[hi], t));
                     }
+                    out.push_back(it->second);
                 }
             }
-
-            inside_prev = inside_curr;
+            if (out.size() >= 3) of_.push_back(out);
         }
-
-        return n_out;
     }
 
-    // Etape 3 : miroir + offset + clamp + weld.
+    struct Key3 {
+        long long x, y, z;
+        bool operator<(const Key3& o) const {
+            if (x != o.x) return x < o.x;
+            if (y != o.y) return y < o.y;
+            return z < o.z;
+        }
+    };
+
+    // Etape 5 : soude les sommets dont la position quantisee (grille =
+    // threshold) coincide. A zero : egalite exacte sur les floats.
+    static void
+    weld_mesh(std::vector<GMathVec3d>& v, std::vector<Poly>& f, double threshold)
+    {
+        std::map<Key3, unsigned int> seen;
+        std::vector<unsigned int> map(v.size());
+        std::vector<GMathVec3d> nv;
+        for (size_t i = 0; i < v.size(); i++) {
+            Key3 k;
+            if (threshold > 0.0) {
+                k.x = (long long)floor(v[i][0] / threshold + 0.5);
+                k.y = (long long)floor(v[i][1] / threshold + 0.5);
+                k.z = (long long)floor(v[i][2] / threshold + 0.5);
+            } else {
+                // egalite exacte au float pres (la sortie est en float)
+                k.x = (long long)floor(double(float(v[i][0])) * 4294967296.0);
+                k.y = (long long)floor(double(float(v[i][1])) * 4294967296.0);
+                k.z = (long long)floor(double(float(v[i][2])) * 4294967296.0);
+            }
+            std::map<Key3, unsigned int>::iterator it = seen.find(k);
+            if (it == seen.end()) {
+                it = seen.insert(std::make_pair(k, (unsigned int)nv.size())).first;
+                nv.push_back(v[i]);
+            }
+            map[i] = it->second;
+        }
+        std::vector<Poly> nf;
+        for (size_t i = 0; i < f.size(); i++) {
+            Poly p;
+            for (size_t j = 0; j < f[i].size(); j++) {
+                const unsigned int m = map[f[i][j]];
+                if (p.empty() || p.back() != m) p.push_back(m);
+            }
+            while (p.size() > 1 && p.front() == p.back()) p.pop_back();
+            if (p.size() >= 3) nf.push_back(p);
+        }
+        v.swap(nv);
+        f.swap(nf);
+    }
+
+    // Plan : centre/normale directs, ou portes par le locator (position =
+    // centre, axe Y local = normale), en espace monde.
+    static void
+    resolve_plane(const OfObject *object, Params& p)
+    {
+        const OfAttr *use = object->get_attribute("use_locator");
+        if (use == 0 || !use->get_bool()) return;
+        const OfAttr *loc = object->get_attribute("locator");
+        if (loc == 0) return;
+        OfObject *lo = loc->get_object();
+        if (lo == 0) return;
+        ModuleSceneItem *item = lo->get_module<ModuleSceneItem>();
+        if (item == 0) return;
+        const GMathMatrix4x4d& m = item->get_global_matrix();
+        GMathVec3d o, y;
+        GMathMatrix4x4d::multiply(o, GMathVec3d(0.0, 0.0, 0.0), m);
+        GMathMatrix4x4d::multiply(y, GMathVec3d(0.0, 1.0, 0.0), m);
+        p.center = o;
+        p.normal = curve_core::vnorm(curve_core::vsub(y, o));
+    }
+
+    // Etapes 3 a 6 : coupe (option), miroir + offset, weld (option).
     PolyMesh *
     build_mesh() const
     {
@@ -331,306 +334,85 @@ private:
         Source src;
         if (!read_source(object, src)) return 0;
 
-        const Params params = read_params(object);
+        Params params = read_params(object);
+        resolve_plane(object, params);
         const GMathVec3d n = params.normal;
-        const GMathVec3d center = params.center;
-        const double offset = params.offset;
-        const bool do_clamp = params.clamp;
-        const bool do_weld = params.weld;
-        const double weld_threshold = params.weld_threshold;
+        const GMathVec3d c = params.center;
 
-        const unsigned int vcount = src.vertices.get_count();
-        const unsigned int fcount = src.sizes.get_count();
-
-        // Sommets de sortie : la source (premiotie) puis la copie miroir
-        // (secondemoitie), conversion double -> float par composante
-        // (cloth_panel.cpp:819-824).
-        CoreArray<GMathVec3f> vertices(2u * vcount);
-        for (unsigned int i = 0; i < vcount; i++) {
-            const GMathVec3d& v = src.vertices[i];
-            vertices[i] = GMathVec3f(float(v[0]), float(v[1]), float(v[2]));
-
-            const double d = vdot(vsub(v, center), n);
-            const GMathVec3d m =
-                vsub(vsub(v, vscale(n, 2.0 * d)), vscale(n, offset));
-            vertices[vcount + i] =
-                GMathVec3f(float(m[0]), float(m[1]), float(m[2]));
-        }
-
-        // Pour le clamp, on travaille en local autour du plan z=0
-        // On doit transformer les sommets miroir pour avoir z=0 sur le plan
-        // C'est fait en appliquant la matrice qui aligne n avec +Z
-        // Pour simplifier, on suppose que le plan est deja axis-aligned
-        // et que z >= 0 correspond au "dans" le plan
-
-        // Calculer les faces avec clamp si demande
-        CoreArray<unsigned int> all_indices;
-        CoreArray<unsigned int> all_sizes;
-
-        // Depart de chaque face dans src.indices (pattern face_select.cpp:278-283).
-        CoreArray<unsigned int> starts(fcount);
+        // Topologie source -> listes de travail.
+        std::vector<GMathVec3d> verts(src.vertices.get_count());
+        for (unsigned int i = 0; i < src.vertices.get_count(); i++)
+            verts[i] = src.vertices[i];
+        std::vector<Poly> faces;
         unsigned int cursor = 0u;
-        for (unsigned int f = 0; f < fcount; f++) {
-            starts[f] = cursor;
+        for (unsigned int f = 0; f < src.sizes.get_count(); f++) {
+            Poly p;
+            for (unsigned int i = 0; i < src.sizes[f]; i++) {
+                const unsigned int idx = src.indices[cursor + i];
+                if (idx < verts.size()) p.push_back(idx);
+            }
             cursor += src.sizes[f];
+            if (p.size() >= 3) faces.push_back(p);
         }
 
-        // Si pas de clamp, on garde la logique originale
-        if (!do_clamp) {
-            // Indices : chaque face d'origine, puis sa copie retournee.
-            all_indices.resize(2u * cursor);
-            all_sizes.resize(2u * fcount);
-            unsigned int cursor_out = 0u;
-            for (unsigned int f = 0; f < fcount; f++) {
-                const unsigned int s = src.sizes[f];
-                const unsigned int base = starts[f];
-                for (unsigned int i = 0; i < s; i++) {
-                    all_indices[cursor_out++] = src.indices[base + i];
-                }
-                for (unsigned int i = 0; i < s; i++) {
-                    all_indices[cursor_out++] =
-                        vcount + src.indices[base + (s - 1u - i)];
-                }
-                all_sizes[2u * f] = s;
-                all_sizes[2u * f + 1u] = s;
-            }
-        } else {
-            // Avec clamp : on doit couper chaque face
-            // Stocker temporairement les sommets cliquees
-            struct ClampedFace {
-                CoreArray<GMathVec3f> verts;
-                unsigned int base_idx;
-                unsigned int size;
-                bool keep;
-            };
+        if (params.clamp) {
+            std::vector<GMathVec3d> cv;
+            std::vector<Poly> cf;
+            clip_mesh(verts, faces, c, n, cv, cf);
+            verts.swap(cv);
+            faces.swap(cf);
+        }
+        if (faces.empty()) return 0;
 
-            CoreArray<ClampedFace> clamped_faces(2u * fcount);
-            CoreArray<bool> face_valid(2u * fcount);
-            unsigned int total_new_verts = 0;
-
-            // Traitement source (premier set de faces)
-            for (unsigned int f = 0; f < fcount; f++) {
-                const unsigned int s = src.sizes[f];
-                const unsigned int base = starts[f];
-
-                // Pointer sur les sommets de la face
-                const unsigned int* face_verts = &src.indices[base];
-
-                // Allouer espace pour les sommets cliquees
-                CoreArray<GMathVec3f> temp_verts(3u * s); // Max 3x par poly
-
-                // Coordonnees des sommets de la face
-                CoreArray<GMathVec3f> face_coords(s);
-                for (unsigned int i = 0; i < s; i++) {
-                    face_coords[i] = vertices[face_verts[i]];
-                }
-
-                // Clipper la face
-                unsigned int n_clamped = clamp_face(face_coords.data(), s,
-                                                   temp_verts.data());
-
-                if (n_clamped >= 3) {
-                    // Face valide - ajouter aux sommets de sortie
-                    for (unsigned int i = 0; i < n_clamped; i++) {
-                        vertices[total_new_verts] = temp_verts[i];
-                    }
-                    clamped_faces[f].verts.clear();
-                    for (unsigned int i = 0; i < n_clamped; i++) {
-                        clamped_faces[f].verts.add(vertices[total_new_verts]);
-                        total_new_verts++;
-                    }
-                    clamped_faces[f].base_idx = total_new_verts - n_clamped;
-                    clamped_faces[f].size = n_clamped;
-                    clamped_faces[f].keep = true;
-                    face_valid[f] = true;
-                }
-            }
-
-            // Traitement miroir (deuxieme set de faces)
-            for (unsigned int f = 0; f < fcount; f++) {
-                const unsigned int s = src.sizes[f];
-                const unsigned int base = starts[f];
-
-                // Pointer sur les sommets miroirs de la face (indices inverse)
-                CoreArray<unsigned int> mirror_verts(s);
-                for (unsigned int i = 0; i < s; i++) {
-                    mirror_verts[i] = vcount + src.indices[base + (s - 1u - i)];
-                }
-
-                // Coordonnees des sommets miroirs
-                CoreArray<GMathVec3f> face_coords(s);
-                for (unsigned int i = 0; i < s; i++) {
-                    face_coords[i] = vertices[mirror_verts[i]];
-                }
-
-                // Clipper la face
-                CoreArray<GMathVec3f> temp_verts(3u * s);
-                unsigned int n_clamped = clamp_face(face_coords.data(), s,
-                                                   temp_verts.data());
-
-                if (n_clamped >= 3) {
-                    // Face valide - ajouter aux sommets de sortie
-                    for (unsigned int i = 0; i < n_clamped; i++) {
-                        vertices[total_new_verts] = temp_verts[i];
-                    }
-                    clamped_faces[f + fcount].verts.clear();
-                    for (unsigned int i = 0; i < n_clamped; i++) {
-                        clamped_faces[f + fcount].verts.add(vertices[total_new_verts]);
-                        total_new_verts++;
-                    }
-                    clamped_faces[f + fcount].base_idx = total_new_verts - n_clamped;
-                    clamped_faces[f + fcount].size = n_clamped;
-                    clamped_faces[f + fcount].keep = true;
-                    face_valid[f + fcount] = true;
-                }
-            }
-
-            // Construire les indices a partir des faces cliquees
-            // Reindexer pour le weld si necessaire
-            CoreArray<unsigned int> final_vertices(total_new_verts);
-            for (unsigned int i = 0; i < total_new_verts; i++) {
-                final_vertices[i] = i;
-            }
-
-            // Construire les indices
-            all_indices.clear();
-            all_sizes.clear();
-
-            unsigned int vert_offset = 0;
-            for (unsigned int f = 0; f < 2u * fcount; f++) {
-                if (!face_valid[f] || !clamped_faces[f].keep) continue;
-
-                unsigned int n = clamped_faces[f].size;
-                for (unsigned int i = 0; i < n; i++) {
-                    all_indices.add(clamped_faces[f].verts[i] + vert_offset);
-                }
-                all_sizes.add(n);
-            }
-
-            vertices.resize(total_new_verts);
+        // Copie miroir : reflexion, puis decalage de la copie le long de -n
+        // (2*offset : l'ecart entre les deux moities vaut 2*offset, critere du
+        // plan docs/mirror-clarisse.md). Faces retournees pour garder les
+        // normales vers l'exterieur.
+        const size_t vcount = verts.size();
+        const size_t fcount = faces.size();
+        verts.resize(2 * vcount);
+        for (size_t i = 0; i < vcount; i++) {
+            const double d = curve_core::vdot(curve_core::vsub(verts[i], c), n);
+            verts[vcount + i] = curve_core::vsub(
+                verts[i], curve_core::vscale(n, 2.0 * d + 2.0 * params.offset));
+        }
+        for (size_t f = 0; f < fcount; f++) {
+            Poly r;
+            for (size_t i = faces[f].size(); i-- > 0;)
+                r.push_back((unsigned int)vcount + faces[f][i]);
+            faces.push_back(r);
         }
 
-        // Etape 5 : Weld (si demande)
-        if (do_weld && weld_threshold > 0.0) {
-            // Recalculer tout avec les sommets weldes
-            CoreArray<GMathVec3f> welded_vertices;
-            CoreArray<unsigned int> index_map(vertices.get_count());
+        if (params.weld) weld_mesh(verts, faces, params.weld_threshold);
 
-            // Construire les cles de quantisation
-            VertexWelder welder(weld_threshold);
-            CoreArray<VertexWelder::VertexInfo> vertex_info(vertices.get_count());
-
-            for (unsigned int i = 0; i < vertices.get_count(); i++) {
-                GMathVec3d dvert(vertices[i][0], vertices[i][1], vertices[i][2]);
-                welder.compute_key(i, dvert, vertex_info);
-            }
-
-            // Initialiser union-find
-            VertexWelder::VertexInfo* info_array = vertex_info.data();
-            CoreArray<int> rank(vertices.get_count());
-            for (unsigned int i = 0; i < vertices.get_count(); i++) {
-                info_array[i].root = i;
-                rank[i] = 0;
-            }
-
-            // Trouver les sommets proches et les unir
-            for (unsigned int i = 0; i < vertices.get_count(); i++) {
-                QuantizedKey ki = info_array[i].key;
-                for (unsigned int j = i + 1; j < vertices.get_count(); j++) {
-                    QuantizedKey kj = info_array[j].key;
-                    if (keys_equal(ki, kj)) {
-                        welder.unite(i, j, vertex_info, rank);
-                    }
-                }
-            }
-
-            // Construire le mapping sommet -> sommet weld
-            CoreArray<unsigned int> root_to_welded(vertices.get_count());
-            unsigned int welded_count = 0;
-            for (unsigned int i = 0; i < vertices.get_count(); i++) {
-                unsigned int r = welder.find(i, vertex_info);
-                if (root_to_welded[r] == 0xFFFFFFFF) {
-                    root_to_welded[r] = welded_count++;
-                }
-                index_map[i] = root_to_welded[r];
-            }
-
-            // Reconstruire les sommets weldes
-            welded_vertices.resize(welded_count);
-            for (unsigned int i = 0; i < welded_count; i++) {
-                // Trouver le premier sommet avec ce root
-                for (unsigned int j = 0; j < vertices.get_count(); j++) {
-                    if (welder.find(j, vertex_info) == i && root_to_welded[welder.find(j, vertex_info)] == i) {
-                        welded_vertices[i] = vertices[j];
-                        break;
-                    }
-                }
-            }
-
-            // Reindexer les faces
-            CoreArray<unsigned int> new_indices(all_indices.get_count());
-            for (unsigned int i = 0; i < all_indices.get_count(); i++) {
-                new_indices[i] = index_map[all_indices[i]];
-            }
-
-            vertices = welded_vertices;
-            all_indices = new_indices;
-
-            // Reindexer les tailles (pas change car meme nombre de faces)
-            // mais verifier que pas de faces degeneres
-        }
-
-        // Supprimer les faces degeneres (< 3 sommets)
-        CoreArray<unsigned int> final_indices;
-        CoreArray<unsigned int> final_sizes;
-        unsigned int idx_offset = 0;
-
-        for (unsigned int i = 0; i < all_sizes.get_count(); i++) {
-            unsigned int s = all_sizes[i];
-            if (s >= 3) {
-                for (unsigned int j = 0; j < s; j++) {
-                    final_indices.add(all_indices[idx_offset + j]);
-                }
-                final_sizes.add(s);
-            }
-            idx_offset += s;
-        }
-
-        all_indices = final_indices;
-        all_sizes = final_sizes;
-
-        // Recalculer starts a partir des nouvelles donnees
-        CoreArray<unsigned int> starts_new(all_sizes.get_count());
-        unsigned int cursor_new = 0u;
-        for (unsigned int f = 0; f < all_sizes.get_count(); f++) {
-            starts_new[f] = cursor_new;
-            cursor_new += all_sizes[f];
-        }
-
-        // Mettre a jour les sommets pour le cas weld
-        CoreArray<GMathVec3f> final_vertices = vertices;
-
-        // Recalculer les indices pour avoir les bonnes references
-        // avec clamp, les sommets sont dejas dans l'ordre correct
-
-        CoreArray<unsigned int> polygon_shading_groups(all_sizes.get_count());
-        for (unsigned int i = 0; i < polygon_shading_groups.get_count(); i++) {
-            polygon_shading_groups[i] = 0u;
+        // Sortie.
+        CoreArray<GMathVec3f> vertices((unsigned int)verts.size());
+        for (size_t i = 0; i < verts.size(); i++)
+            vertices[(unsigned int)i] = GMathVec3f(float(verts[i][0]),
+                                                   float(verts[i][1]),
+                                                   float(verts[i][2]));
+        unsigned int total = 0u;
+        for (size_t f = 0; f < faces.size(); f++) total += (unsigned int)faces[f].size();
+        CoreArray<unsigned int> indices(total);
+        CoreArray<unsigned int> sizes((unsigned int)faces.size());
+        CoreArray<unsigned int> groups((unsigned int)faces.size());
+        unsigned int w = 0u;
+        for (size_t f = 0; f < faces.size(); f++) {
+            sizes[(unsigned int)f] = (unsigned int)faces[f].size();
+            groups[(unsigned int)f] = 0u;
+            for (size_t i = 0; i < faces[f].size(); i++) indices[w++] = faces[f][i];
         }
 
         CoreArray<CoreString> shading_group_names(1);
         shading_group_names[0] = "default";
-
         CoreArray<GeometryUvMap> uv_maps;
         CoreArray<GeometryNormalMap> normal_maps;
         CoreArray<GeometryColorMap> color_maps;
         CoreArray<GMathVec3f> velocities;
 
         PolyMesh *result = new PolyMesh;
-        result->set(final_vertices, velocities,
-                    all_indices, all_sizes,
-                    polygon_shading_groups, shading_group_names,
-                    uv_maps, normal_maps, color_maps,
+        result->set(vertices, velocities, indices, sizes, groups,
+                    shading_group_names, uv_maps, normal_maps, color_maps,
                     true, 0);
         return result;
     }
