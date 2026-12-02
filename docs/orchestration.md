@@ -24,8 +24,8 @@ Demandes de changement du contrat : `docs/contract-changes.md`.
 
 | Nom | Id | Modèle | Fichiers attribués | Statut |
 |---|---|---|---|---|
-| serveur LuxCore | (à remplir) | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md` | à lancer |
-| layer Clarisse | (à remplir) | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | à lancer |
+| serveur LuxCore (lux-serveur) | local_42789caa-6442-4103-b2c8-8d58ff61ddf1 | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md` | en cours (lancée 2026-12-02) |
+| layer Clarisse (lux-layer) | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | en cours (lancée 2026-12-02) |
 
 Règle git pour toutes : lecture seule (status, diff, log). Le maître commite.
 Ne jamais lancer ni tuer `clarisse.exe` ; `cnode.exe` seulement, tué par PID.
