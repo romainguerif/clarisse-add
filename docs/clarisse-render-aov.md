@@ -24,7 +24,7 @@ Sources, notées ainsi :
 | Frames | Le batch pose la frame (`AppBase::get_evaluation_frame()` = 2 à la frame 2) et **ne redemande l'image que si le layer est sale** : scène statique → l'image de la frame 1 est réécrite telle quelle ; caméra animée → `get_image` rappelé. Même comportement que le Layer 3D natif. | [S] |
 | AOV : un layer custom peut-il en produire ? | **Oui, sans rien déclarer** : tout canal ajouté au canvas rendu par `cb_get_image` (`ImageMap::add_channel`) est écrit dans l'EXR multicanal du layer **et** de l'image. | [S] `depth.Z`, `lux_caustic.*`, `luxfree.value` dans l'EXR |
 | Peut-il déclarer ses AOV au système ? | **Oui** : `OfChannelManager::add_layer` crée un groupe d'AOV (`lux_caustic` → canaux `lux_caustic.red/green/blue`). Il entre dans l'énumération `channel_groups` (le tag `output_layer` des layers, le sélecteur de canal). | [H] of_channel_manager.h ; [S] |
-| L'**AOV Editor** (AOV Manager) | **Non utilisable** : le widget n'accepte que les `ModuleLayer3d` (`is_kindof` + `ModuleLayer3d::class_info` importés) et sa liste « disponibles » vient du shading Clarisse. Un module dérivé de `ModuleLayer3d` se crée, mais ses AOV choisis donnent **0 canal**. → LayerLux porte **sa propre liste d'AOV** (attributs CID). | [B] widget_aov_editor.dll ; [S] variante B |
+| L'**AOV Editor** (AOV Manager) | **Faisable** (§2.6, remplace la conclusion du §2.3) : LayerLux = module C++ dérivé de `ModuleLayer3d` (disposition de l'en-tête vérifiée contre le binaire), CID qui reprend les attributs de Layer3d, et un **renderer LuxCore** (module `ModuleRendererRaytracer`) dont `cb_get_aovs` annonce les AOV LuxCore : ils apparaissent dans la liste « disponibles » du layer. Reste à valider en GUI (Image View, 3D View traitent alors LayerLux comme un Layer 3D). | [B] ; [S] `disponibles AVEC renderer Lux : lux_caustic, lux_half, depth, albedo` |
 | Caméras | Perspective, Perspective avancée (fit, film offset), DOF, orthographique, panoramique 360×180 : **traduisibles**. Fisheye, lames de diaphragme, squeeze, stéréo : non ou partiellement. | §4 |
 | Lumières par layer | `lights` / `geometries` du layer : oui (déjà fait). Light linking par objet (`SceneObject.lights`, `shadow_group`) : **non traduisible en un rendu** (LuxCore n'a que des groupes de radiance). | §5 |
 | Motion blur | Transformations d'objets et de caméra : oui (`motion.N.*`). Déformation : **non** (LuxCore ne l'a pas). | §6 |
@@ -214,6 +214,141 @@ Déclaration : `add_layer(nom, composantes, blend, filtrage, indice visuel)` —
 `AOVFILTERINGMODE_FIRST` pour les ids, `AOVVISUALHINTMODE_NORMAL` pour les
 normales, `BLACK_AND_WHITE_NORMALIZED` pour la profondeur (copie des réglages
 d'usine de `depth`/`world_normal` relevés en [S]).
+
+> **§2.3 dépassé** : sa conclusion (« AOV Editor non utilisable ») tenait à
+> l'absence de renderer. Le §2.6 montre comment l'AOV Editor peut gérer les
+> AOV LuxCore ; c'est la voie retenue si Romain l'exige.
+
+### 2.6 AOV Editor : la variante B jusqu'au bout — faisable
+
+Demande de Romain : gérer les AOV LuxCore **dans l'AOV Editor natif**. Les
+trois questions, avec preuves.
+
+**(1) Peut-on surcharger `get_available_aovs` / `get_selected_aovs_channels` ?
+Non, elles ne sont pas virtuelles.**
+Décoration `?get_available_aovs@ModuleLayer3d@@QEBA…` (`Q` = public **non
+virtuel** ; une virtuelle serait `U`), exportée par `ix_module.dll` RVA
+`0xCA6C0`. Son corps [B] : `if (byte [this+0x229]) build_available_aov_list();
+return this+0x240` — c'est l'inline de `module_layer_3d.h`, rien à surcharger.
+`get_selected_aovs_channels` est inline dans l'en-tête, même cas. Mais ce n'est
+pas nécessaire, voir (2).
+
+**(2) D'où vient la liste « disponibles » ? Du renderer du layer, et c'est un
+point d'extension officiel.**
+`ModuleLayer3d::build_available_aov_list` (`ix_module.dll` RVA `0x10DE80`,
+appels résolus par l'IAT avec `native/tests/etude_asm_calls.py`) réunit :
+- les AOV des **matériaux** de la scène (`OfObject::gather_branch` puis
+  `ModuleMaterial::build_aov_list`) ;
+- les **LPE** du layer (`scan_lpes`) et les AOV stores ;
+- les AOV du **renderer** : il lit l'attribut nommé `renderer` (chaîne à
+  `0x180257ED0`), prend son module, teste
+  `is_kindof(ModuleRendererRaytracer::class_info())` (`0x18010EA01`), puis appelle
+  le callback de classe `cb_get_aovs` (`[callbacks+0x1B0]`, `0x18010EA2D`) —
+  `ModuleRendererRaytracerCallbacks::cb_get_aovs`
+  (`module/module_renderer_raytracer.h:99-106, 130`), qui remplit une liste
+  d'indices de groupes du `OfChannelManager`.
+  Attention : si l'objet `renderer` existe mais n'est **pas** un
+  `ModuleRendererRaytracer`, le code déréférence un pointeur nul (`mov rax,[rdi+30h]`
+  avec `rdi = 0`). Le renderer d'un LayerLux doit donc être un raytracer.
+
+Sonde [S] (`native/tests/etude_aov_editor.py`, modules `EtudeAovB` et
+`EtudeRendererLux`) — renderer de classe CID `EtudeRendererLux` dérivée de
+`RendererRaytracer`, module `ModuleRendererRaytracer` (constructeur exporté),
+`cb_get_aovs` qui renvoie les indices de `lux_caustic`, `lux_half`, `depth`,
+`albedo` :
+
+```
+renderer : build://project/lux_renderer, module ModuleRendererRaytracer, ModuleRendererRaytracer? True
+layer : build://project/img.layer_etude_aovb, module ModuleLayer3d, ModuleLayer3d? True
+disponibles SANS renderer : []
+disponibles AVEC renderer Lux : [(134, 'lux_caustic'), (135, 'lux_half'), (22, 'depth'), (21, 'albedo')]
+```
+
+C'est exactement ce que lit le widget : il importe
+`ModuleLayer3d::get_available_aovs` et affiche les noms par
+`OfChannelManager::get_layer_name` / `get_channel_name` / `get_blending_mode`
+(imports de `widget_aov_editor.dll`).
+
+**(3) Le widget accepte-t-il un objet dont la classe CID n'est pas `Layer3d` ?
+Oui : il teste la classe C++ du module, pas l'`OfClass`.**
+Imports du widget [B] : `ModuleWidgetSelection::get_typed_selection`,
+`OfObject::get_module`, `ModuleLayer3d::class_info`, `ModuleImage::class_info`,
+`ModuleImage::build_layers`, `CoreBaseObject::is_kindof` ; aucun accès à
+l'`OfClass` par nom (`get_classes` / `OfClassFactory::add` servent à déclarer
+le widget lui-même). `is_kindof` est virtuel et compare la `CoreClassInfo` du
+module. Un module C++ dérivé de `ModuleLayer3d` qui ne déclare pas sa propre
+`CoreClassInfo` répond `true` [S : `isinstance(mod, ModuleLayer3d)` = True].
+Le widget écrit ensuite les attributs `selected_aov_list`, `enabled_aov_list`
+et `aov_blend_override_list` du layer (chaînes du widget,
+« Setting Aov configuration for layer: »).
+
+**Dériver de `ModuleLayer3d` est-il sûr ? La disposition de l'en-tête
+reconstruit est celle du binaire** [S + B] :
+
+| Mesure | En-tête reconstruit | Binaire |
+|---|---|---|
+| `sizeof(ModuleLayer3d)` | 960 | `layer_builtin.dll` alloue `0x3C0` = 960 avant `??0ModuleLayer3d` (RVA `0x16B37`) |
+| `offsetof(m_aov_list_available_dirty)` | 553 | `0x229` lu par `get_available_aovs` |
+| `offsetof(m_aovs_available_groups)` | 560 | `0x240` renvoyé par `get_available_aovs` |
+| `sizeof(ModuleRendererRaytracer)` | 112 | `renderer_raytracer.dll` alloue `0x70` = 112 (RVA `0x1D287`) |
+
+Le Layer 3D natif n'ajoute donc aucun membre à `ModuleLayer3d` : notre
+sous-classe est dans la même situation que lui. Le module `EtudeAovB` s'est
+créé, a été rendu en batch (cnode passe par `ix_rman.dll`) et a écrit son EXR
+sans erreur.
+
+**Ce qui ne marche pas tel quel, et ce qu'on fait à la place.** Avec
+`selected_aov_list = [lux_caustic, lux_half, depth]`, la mécanique interne de
+Layer3d donne encore `get_selected_aovs_channels` = **0 canal** (la liste
+« choisis » est construite par des fonctions privées
+— `build_defined_aov_group_list`, `build_selected_aov_list` — appelées sur
+événements). Ce n'est pas un obstacle : **LayerLux lit lui-même
+`selected_aov_list` et `enabled_aov_list`** (des chaînes, noms de groupes) et
+ajoute les canaux à son canvas, ce qui suffit pour l'Image View et l'EXR
+(§2.2, §2.5).
+
+**Le prix : Clarisse traitera LayerLux comme un Layer 3D partout.** Les DLL qui
+testent `ModuleLayer3d::class_info` [B, imports] : `widget_aov_editor`,
+`widget_image_view`, `widget_3d_view`, `ix_image_cache_objects`, `ix_rman`,
+`ix_shader`, `sub_pixel_filters` ; `renderer_raytracer` et
+`ix_image_cache_objects` appellent aussi `build_selected_aov_list`. Le batch
+(`ix_rman`) est mesuré sans problème. **Les chemins GUI (Image View, 3D View,
+cache d'image) ne se vérifient que dans Clarisse ouvert.** Le risque est
+qu'une de ces DLL, voyant un « Layer 3D », pilote elle-même le renderer
+(`rasterize`) au lieu d'appeler `get_image`.
+
+**Plan exact**
+1. **Renderer LuxCore** : nouvelle classe `RendererLux`, CID dérivé de
+   `RendererRaytracer` (dérivable : `renderer_raytracer.dll` existe), module
+   `new ModuleRendererRaytracer()` + `set_object`, callbacks
+   `ModuleRendererRaytracerCallbacks` avec `cb_get_aovs` → indices des groupes
+   LuxCore (§2.4). Les groupes `lux_*` se déclarent dans `on_register_module`
+   (`app.get_channel_manager().add_layer`, avec `bit_depth`, §2.5). Les réglages
+   LuxCore (`halt_spp`, `halt_time`, `caustics`, `server_python`) peuvent migrer
+   du layer vers ce renderer, comme sur un Layer 3D ; masquer les attributs
+   hérités du raytracer qui n'ont pas de sens (`set "<nom>" { hidden yes }`,
+   motif du CID de Layer3d pour `comp_mode`).
+2. **LayerLux** : module C++ dérivé de **`ModuleLayer3d`** (au lieu de
+   `ModuleLayerScene`) ; CID de classe `LayerScene` qui recopie les
+   groupes d'attributs de Layer3d (texte au §9 : `etude_aov_b.cid`), en
+   cachant ceux que LuxCore ignore (deep, uv_baking, sub_pixel_filters,
+   LPE, AOV stores). `filter` de `renderer` restreint à `RendererLux` si
+   possible (sinon le layer contrôle la classe et rend une erreur au lieu
+   de laisser un autre renderer — risque de pointeur nul du point (2)).
+3. **get_image** : lire `selected_aov_list` + `enabled_aov_list` (et
+   `aov_blend_override_list` ignoré), traduire chaque nom en sortie LuxCore
+   (§2.4), les demander au serveur (`outputs`), remplir les canaux du canvas.
+4. **Création** : un script de shelf crée `RendererLux` et l'assigne au layer
+   (le layer sans renderer n'a aucun AOV disponible). Le layer journalise un
+   avertissement si `renderer` est vide.
+5. **Vérification GUI avant d'aller plus loin** (Romain, avec les modules de
+   sonde, sans LuxCore) : charger `native/tests/etude_aov/build`, créer une
+   image + `EtudeAovB`, un `EtudeRendererLux`, l'assigner ; ouvrir l'Image View
+   (l'image constante doit s'afficher, rien ne doit planter), la 3D View, puis
+   l'AOV Editor sur le layer : la liste de gauche doit montrer `lux_caustic`,
+   `lux_half`, `depth`, `albedo` ; glisser `lux_caustic` à droite et lire
+   `selected_aov_list` du layer. Si l'Image View plante ou rend autre chose
+   que l'image constante, la variante B tombe et on revient au §2.3.
 
 ### 2.5 Sortie EXR — décision de Romain : tout en EXR
 
@@ -426,7 +561,10 @@ profondeurs, `shadow_color` : non.
 3. **Frames** : rien à faire si les salissures arrivent (prouvé pour la
    caméra) ; vérifier sur une géométrie animée que `get_image` est rappelé,
    et lire les matrices au temps d'évaluation.
-4. **AOV** — CID : groupe `aov` avec un `bool` par sortie du §2.4 +
+4. **AOV** — si l'AOV Editor est retenu (demande de Romain) : suivre le plan
+   du §2.6 (module `ModuleLayer3d` + `RendererLux`), après sa vérification
+   GUI ; les cases ci-dessous deviennent alors la lecture de
+   `selected_aov_list`. Sinon — CID : groupe `aov` avec un `bool` par sortie du §2.4 +
    `long object_mask_id`, `material_mask_id`, `bool aov_interactive`. Code :
    `module_constructor` → `add_layer` des groupes `lux_*` (une fois,
    `layer_exists`) ; `get_image` → `outputs` demandés au serveur ;

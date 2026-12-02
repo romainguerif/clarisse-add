@@ -3,6 +3,7 @@
 #include "../etude_aov_common.inl"
 #include <etude_aov_b.cma>
 
+std::string etude_sizes();
 class EtudeAovBModule : public ModuleLayer3d {
 public:
     EtudeState st;
@@ -12,6 +13,7 @@ protected:
         ModuleLayer3d::module_constructor(object);
         elog(std::string("module_constructor EtudeAovB (ModuleLayer3d) ") + object.get_full_name().get_data());
         register_group(object);
+        elog(etude_sizes());
     }
 };
 

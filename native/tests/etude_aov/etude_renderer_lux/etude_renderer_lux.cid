@@ -1,0 +1,4 @@
+class "EtudeRendererLux" "RendererRaytracer" {
+    #version 0.1
+    doc "Sonde jetable (etude Render/AOV) : renderer dont cb_get_aovs annonce les AOV LuxCore au Layer 3D et a l AOV Editor."
+}
