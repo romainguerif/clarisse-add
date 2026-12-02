@@ -1,0 +1,40 @@
+class "LayerProbe" "LayerScene" {
+    #version 0.1
+    doc "Sonde de rendu interactif ClarisseAdd. Aucun moteur derriere : un fil de fond simule un moteur externe (le futur LuxCore) et produit une image bruitee qui s'affine passe apres passe. Elle sert a verifier deux choses dans l'Image View : que l'image se rafraichit toute seule pendant qu'elle converge, et que chaque changement de la scene observee (objet deplace, attribut modifie, camera bougee) est detecte -- il est ecrit dans le log et l'image repart de zero."
+
+    attribute_group "probe" {
+        long "refresh_mode" {
+            doc "Comment l'image remonte dans l'Image View.\n\nProgressif dans l'evaluation : comme le Layer 3D. L'evaluation de l'image reste ouverte tant que l'image converge ; chaque passe est ecrite dans l'image en cours et signalee par update_region. La barre de progression avance.\n\nReevaluation a chaque passe : l'evaluation rend tout de suite l'etat courant, puis un minuteur de l'application resalit le layer a chaque nouvelle passe pour que l'Image View redemande l'image."
+            preset "Progressif dans l'evaluation" "0"
+            preset "Reevaluation a chaque passe" "1"
+            output "image"
+            value 0
+        }
+        long "max_passes" {
+            doc "Nombre de passes avant que l'image soit consideree comme convergee. Le bruit diminue comme 1/racine(passes)."
+            numeric_range yes 1 100000
+            ui_range yes 1 512
+            output "image"
+            value 64
+        }
+        long "pass_delay_ms" {
+            doc "Duree simulee d'une passe du moteur, en millisecondes."
+            numeric_range yes 1 10000
+            ui_range yes 10 1000
+            output "image"
+            value 100
+        }
+        reference "watched_object" {
+            doc "Un objet de la scene a observer nommement. Le disque dessine dans l'image suit sa translation X/Y : le deplacer doit deplacer le disque. Les objets de 'geometries' et la camera active sont observes aussi, mais sans leur nom."
+            filter "SceneObject"
+            input "motion" "geometry" "shading" "parenting"
+            output "image"
+            value ""
+        }
+        bool "log_changes" {
+            doc "Ecrit dans le log chaque changement recu (attribut, salissure, drapeaux)."
+            output "none"
+            value yes
+        }
+    }
+}
