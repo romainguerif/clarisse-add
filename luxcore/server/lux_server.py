@@ -61,6 +61,11 @@ AOV_ENTRY = 48            # char nom[32], uint32 canaux, uint32 reserve, uint64 
 CAMERA_MOTION_INVERT = os.environ.get("LUX_SERVER_CAMMOTION_INVERT", "0") == "1"
 CAUSTIC_MATERIALS = {"glass", "archglass", "roughglass", "mirror", "metal2", "glossy2",
                      "glossycoating", "disney"}
+# ensembles d'instances par blocs (etude mega-scenes n. 2)
+INSTANCE_BLOCK = int(os.environ.get("LUX_SERVER_INSTANCE_BLOCK", "100000"))
+# au-dela de cette part d'instances changees dans un bloc, on le reconstruit au
+# lieu de deplacer ses objets un a un (seuil a regler par megascene_check.py)
+UPDATE_IN_PLACE_MAX = float(os.environ.get("LUX_SERVER_UPDATE_IN_PLACE_MAX", "1.0"))
 AREA_REF_M2 = 4.0            # aire du LightPhysicalPlane par defaut (carre 2 x 2)
 PATHOCL_MIN_SPP = 4           # PATHOCL : pas de publication avant (film incomplet)
 DEFAULT_CAUSTICS_IDLE = 1.0
@@ -193,6 +198,45 @@ def vram_text():
         return "memoire GPU inconnue (nvidia-smi absent)"
 
 
+def ram_state():
+    """(RAM physique libre, memoire privee de ce processus) en octets, ou (None, 0).
+    LUX_SERVER_FAKE_FREE_RAM_GB simule une machine plus petite (bancs)."""
+    try:
+        import ctypes
+
+        class MS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong),
+                        ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                        ("a", ctypes.c_size_t), ("b", ctypes.c_size_t), ("c", ctypes.c_size_t),
+                        ("d", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                        ("PeakPagefileUsage", ctypes.c_size_t)]
+        ms = MS()
+        ms.dwLength = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms))
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(PMC)
+        # le pseudo-handle -1 doit passer en 64 bits : sans types declares, ctypes
+        # le passe en int 32 et l'appel echoue (memoire privee lue a 0)
+        k32, psapi = ctypes.windll.kernel32, ctypes.windll.psapi
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+        psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb)
+        free = float(ms.ullAvailPhys)
+        fake = os.environ.get("LUX_SERVER_FAKE_FREE_RAM_GB")
+        if fake:
+            free = float(fake) * 1e9
+        return free, float(pmc.PagefileUsage)
+    except Exception:  # noqa
+        return None, 0.0
+
+
 def vram_free_mb():
     """(libre, total) en Mo du 1er GPU NVIDIA, ou None (nvidia-smi absent)."""
     try:
@@ -275,6 +319,10 @@ class LuxServer:
         self.inst_sets = {}      # id ensemble -> {shape, material, visibility, oid, matrices, objs}
         self.inst_version = {}
         self.motion_objects = set()  # objets a cles de mouvement (voir cleanup_meshes)
+        self.groups = {}             # id groupe -> {plan: [(id forme, n)], cols: matrices LuxCore}
+        self.total_instances = 0     # somme des ensembles (garde-fou RAM)
+        self.tri_count = {}          # id maillage/forme -> triangles uniques (garde-fou RAM)
+        self.orphan_tris = 0         # triangles de maillages remplaces/supprimes, pas encore liberes
         self.mesh_version = {}
         self.materials = set()   # ids client de materiaux definis
         self.textures = set()
@@ -426,6 +474,7 @@ class LuxServer:
             opencl.cpu.use = 0
             opencl.gpu.use = 1
             opencl.native.threads.count = 0
+            opencl.outofcore.enable = 0
             path.pathdepth.total = 12
             path.pathdepth.diffuse = 4
             path.pathdepth.glossy = 4
@@ -1092,6 +1141,9 @@ class LuxServer:
             if flip.any():
                 tris = tris.copy()
                 tris[flip] = tris[flip][:, [0, 2, 1]]
+        self.ram_guard(0, len(tris) - self.tri_count.get(cid, 0), "maillage %r" % cid)
+        self.orphan_tris += self.tri_count.get(cid, 0)       # l'ancienne version devient orpheline
+        self.tri_count[cid] = len(tris)
         v = self.mesh_version.get(cid, 0) + 1
         self.mesh_version[cid] = v
         mname = "%s_m%d" % (sname, v)
@@ -1152,11 +1204,17 @@ class LuxServer:
         (CUDA 700, processus tue en 0xC0000409 ; trouve par la session layer,
         native/tests/luxcore_layer_mb_repro.py). Les anciennes versions de
         maillage restent alors en memoire jusqu'a ce qu'il n'y ait plus de flou."""
-        if self.motion_objects:
+        if self.motion_objects or self.orphan_tris <= 0:
+            return
+        # RemoveUnusedMeshes parcourt TOUS les objets : 1,2 a 15 s avec 10^6
+        # instances (mesure). Sur une grosse scene, on attend d'avoir assez a
+        # liberer (~512 Mo) pour que ca vaille le cout.
+        if self.total_instances > 100000 and self.orphan_tris * 260 < 512e6:
             return
         used = {st["shape"] for st in self.inst_sets.values()}
         if all(sc in used for sc in self.shapes):
             self.scene.RemoveUnusedMeshes()
+            self.orphan_tris = 0
 
     # ---------------------------------------------------------------- formes et instances
     def op_shape(self, head, payload):
@@ -1165,6 +1223,99 @@ class LuxServer:
         mname = self.define_mesh(cid, s, head, payload)
         self.shapes[cid] = self.wrap_subdiv(mname, head)
         self.kind[cid] = "shape"
+        self.after_shape_change(cid)
+
+    # ---------------------------------------------------------------- groupes
+    def op_group(self, head, payload):
+        """op `group` (docs/contract-changes.md, etude mega-scenes par. 7) :
+        {id, members: [{shape, count}], arrays: [matrices f32 16 x somme(count)]}.
+        Forme LuxCore `group` : ses membres (formes ou groupes) sont FUSIONNES en un
+        maillage au Parse ; les objets qui y pointent (op `instances`) en sont de
+        vraies instances. Matrices des membres RELATIVES au groupe, en repere
+        Clarisse : le groupe vit dans l'espace local de l'objet qui le porte, et
+        seule la matrice de cet objet passe en Z haut (sinon double conversion)."""
+        cid = head["id"]
+        members = head.get("members")
+        if not isinstance(members, list) or not members:
+            raise ProtocolError("group %r : 'members' doit etre une liste non vide" % cid)
+        A = self.arrays(head, payload)
+        if "matrices" not in A:
+            raise ProtocolError("group %r sans tableau 'matrices'" % cid)
+        flat = A["matrices"]
+        total = 0
+        fused = 0
+        plan = []
+        for m in members:
+            sc, cnt = m.get("shape"), int(m.get("count", 0))
+            if cnt <= 0:
+                raise ProtocolError("group %r : count %r invalide pour %r" % (cid, m.get("count"), sc))
+            if sc == cid or self.group_depends_on(sc, cid):
+                raise ProtocolError("group %r : cycle (%r contient deja %r)" % (cid, sc, cid))
+            if sc not in self.shapes:
+                raise ProtocolError("group %r : forme ou groupe %r inconnu (envoyer avant)" % (cid, sc))
+            plan.append((sc, cnt))
+            total += cnt
+            fused += cnt * self.tri_count.get(sc, 0)
+        if flat.size != 16 * total:
+            raise ProtocolError("group %r : %d valeurs de matrices pour %d membres (16 chacun)"
+                                % (cid, flat.size, total))
+        Mx = flat.reshape(-1, 4, 4)
+        if not np.isfinite(Mx).all():
+            raise ProtocolError("group %r : matrices avec NaN ou infini" % cid)
+        # LuxCore attend des colonnes : transposee seule, PAS de passage en Z haut
+        cols = np.ascontiguousarray(np.transpose(Mx, (0, 2, 1)).reshape(-1, 16), dtype=np.float32)
+        self.ram_guard(0, fused - self.tri_count.get(cid, 0), "group %r (%d triangles fusionnes)" % (cid, fused))
+        self.sid(cid, "group")
+        self.groups[cid] = {"plan": plan, "cols": cols}
+        self.tri_count[cid] = fused
+        self.define_group(cid)
+        self.kind[cid] = "group"
+        self.after_shape_change(cid)
+
+    def define_group(self, cid):
+        g = self.groups[cid]
+        s = self.ids[cid]
+        v = self.mesh_version.get(cid, 0) + 1
+        self.mesh_version[cid] = v
+        name = "%s_grp%d" % (s, v)
+        pre = "scene.shapes.%s." % name
+        p = pyluxcore.Properties()
+        p.Set(pyluxcore.Property(pre + "type", "group"))
+        i = 0
+        for sc, cnt in g["plan"]:
+            member = self.shapes[sc]
+            for _ in range(cnt):
+                p.Set(pyluxcore.Property("%s%d.shape" % (pre, i), member))
+                p.Set(pyluxcore.Property("%s%d.transformation" % (pre, i), g["cols"][i].tolist()))
+                i += 1
+        t = now()
+        self.scene.Parse(p)
+        self.measures.append({"event": "group", "id": cid, "membres": i,
+                              "triangles_fusionnes": self.tri_count.get(cid, 0), "parse_s": round(now() - t, 3)})
+        self.shapes[cid] = name
+
+    def group_depends_on(self, sc, target, seen=None):
+        """Vrai si le groupe sc contient (directement ou non) target."""
+        g = self.groups.get(sc)
+        if not g:
+            return False
+        seen = seen or set()
+        if sc in seen:
+            return False
+        seen.add(sc)
+        for m, _ in g["plan"]:
+            if m == target or self.group_depends_on(m, target, seen):
+                return True
+        return False
+
+    def after_shape_change(self, cid):
+        """Une forme ou un groupe a change : les groupes qui le contiennent sont
+        refusionnes (LuxCore a fige la fusion au Parse), puis les ensembles
+        d'instances concernes sont reconstruits."""
+        for gid in [g for g in self.groups if g != cid and any(m == cid for m, _ in self.groups[g]["plan"])]:
+            self.tri_count[gid] = sum(n * self.tri_count.get(m, 0) for m, n in self.groups[gid]["plan"])
+            self.define_group(gid)
+            self.after_shape_change(gid)
         for scid, st in list(self.inst_sets.items()):
             if st["shape"] == cid:
                 self.build_set(scid, st)
@@ -1174,11 +1325,19 @@ class LuxServer:
         """N matrices Clarisse (lignes, 16 f32 chacune) -> tableau (N, 16) LuxCore."""
         if flat.size % 16 or flat.size == 0:
             raise ProtocolError("matrices : 16·N valeurs attendues (N >= 1), recu %d" % flat.size)
-        Mx = flat.astype(np.float64).reshape(-1, 4, 4)
+        Mx = flat.reshape(-1, 4, 4)
         if not np.isfinite(Mx).all():
             raise ProtocolError("matrices avec NaN ou infini")
-        L = np.einsum("ij,njk->nik", C4, Mx)
-        return np.ascontiguousarray(np.transpose(L, (0, 2, 1)).reshape(-1, 16), dtype=np.float32)
+        # C4 (Y haut -> Z haut) n'est qu'une permutation de lignes avec un signe :
+        # L = C4 @ M  ->  ligne0 = M0, ligne1 = -M2, ligne2 = M1, ligne3 = M3.
+        # En float32 et sans einsum : 10^7 matrices en ~1 s au lieu de 6,7 s (mesure).
+        # Puis transposee (format colonne de LuxCore) : out[n, 4*j + i] = L[n, i, j].
+        out = np.empty((Mx.shape[0], 4, 4), dtype=np.float32)
+        out[:, :, 0] = Mx[:, 0, :]
+        out[:, :, 1] = -Mx[:, 2, :]
+        out[:, :, 2] = Mx[:, 1, :]
+        out[:, :, 3] = Mx[:, 3, :]
+        return out.reshape(-1, 16)
 
     def op_instances(self, head, payload):
         cid = head["id"]
@@ -1186,49 +1345,119 @@ class LuxServer:
         shape = head.get("shape", prev.get("shape"))
         if shape not in self.shapes:
             raise ProtocolError("instances %r : forme %r inconnue (envoyer 'shape' avant)" % (cid, shape))
+        t_in = now()
         A = self.arrays(head, payload)
         if "matrices" not in A:
             raise ProtocolError("instances %r sans tableau 'matrices'" % cid)
+        n = A["matrices"].size // 16
+        # garde-fou RAM AVANT toute conversion ou construction (etude mega-scenes n. 4)
+        self.ram_guard(n - len(prev.get("matrices", ())), 0, "instances %r" % cid)
         st = {"shape": shape,
               "material": head["material"] if "material" in head else prev.get("material"),
               "visibility": head["visibility"] if "visibility" in head else prev.get("visibility"),
               "oid": head["object_id"] if "object_id" in head else prev.get("oid"),
               "matrices": self.lux_matrices(A["matrices"])}
         self.sid(cid, "instances")
-        self.build_set(cid, st)
-        self.cleanup_meshes()
+        t = now()
+        t_conv = t - t_in
+        rebuilt = self.build_set(cid, st)
+        t_build = now() - t
+        t1 = now()
+        self.measures.append({"event": "instances", "id": cid, "n": int(n), "blocs_refaits": rebuilt[0],
+                              "blocs": rebuilt[1], "deplacees": self.last_updated,
+                              "conversion_s": round(t_conv, 3),
+                              "construction_s": round(t_build, 3), "nettoyage_s": round(now() - t1, 3)})
 
-    def build_set(self, cid, st):
-        """(Re)cree l'ensemble : un objet modele + N-1 copies par DuplicateObject
-        (10 000 copies en 55 ms)."""
-        old = self.inst_sets.get(cid)
-        if old and old.get("objs"):
-            self.scene.DeleteObjects(old["objs"])
-        s = self.ids[cid]
-        v = self.inst_version.get(cid, 0) + 1
-        self.inst_version[cid] = v
-        prefix = "%s_g%d_" % (s, v)
-        tpl = prefix + "t"
+    def block_names(self, b):
+        """Noms LuxCore d'un bloc, generes a la demande (plus de liste de 10^7 noms)."""
+        return [b["tpl"]] + ["%s%d" % (b["prefix"], i) for i in range(b["count"] - 1)]
+
+    def build_set(self, cid, st, force=False):
+        """Ensemble d'instances PAR BLOCS de INSTANCE_BLOCK matrices : chaque bloc
+        = un objet modele + (taille - 1) copies par DuplicateObject. Une edition ne
+        refait que les blocs dont les matrices ont change ; forme, materiau,
+        visibilite ou id changes (ou force) -> tous. Rend (blocs refaits, blocs)."""
+        old = self.inst_sets.get(cid) or {}
         mats = st["matrices"]
         n = len(mats)
+        B = INSTANCE_BLOCK
+        nb = (n + B - 1) // B
+        same_look = (not force and old and old.get("shape") == st["shape"]
+                     and old.get("material") == st["material"] and old.get("visibility") == st["visibility"]
+                     and old.get("oid") == st["oid"] and old.get("shape_name") == self.shapes[st["shape"]])
+        old_blocks = old.get("blocks", []) if old else []
+        old_mats = old.get("matrices") if old else None
+        s = self.ids[cid]
         matname = self.material_for(st["material"], st["visibility"], cid)
         oid = st["oid"]
         if oid is None:
             oid = zlib.crc32(cid.encode("utf-8")) & 0x7FFFFFFF
-        p = self.object_props(tpl, self.shapes[st["shape"]], matname, [float(x) for x in mats[0]])
-        p.Set(pyluxcore.Property("scene.objects.%s.id" % tpl, [int(oid)]))
         vis = st["visibility"] or {}
-        if vis.get("camera") is False:
-            p.Set(pyluxcore.Property("scene.objects.%s.camerainvisible" % tpl, [1]))
-        self.scene.Parse(p)
-        objs = [tpl]
-        if n > 1:
-            self.scene.DuplicateObject(tpl, prefix, n - 1, np.ascontiguousarray(mats[1:].reshape(-1)),
-                                       np.full(n - 1, int(oid), dtype=np.uint32))
-            objs += ["%s%d" % (prefix, i) for i in range(n - 1)]
-        st["objs"] = objs
+        blocks, todo_delete, rebuilt, updated = [], [], 0, 0
+        for k in range(nb):
+            a0, a1 = k * B, min(n, (k + 1) * B)
+            ob = old_blocks[k] if k < len(old_blocks) else None
+            if same_look and ob is not None and ob["a0"] == a0 and ob["a1"] == a1:
+                diff = np.nonzero(np.any(old_mats[a0:a1] != mats[a0:a1], axis=1))[0]
+                if len(diff) == 0:
+                    blocks.append(ob)             # bloc inchange : rien a faire
+                    continue
+                if len(diff) <= UPDATE_IN_PLACE_MAX * (a1 - a0):
+                    # peu d'instances bougent : on deplace les objets existants
+                    for i in diff:
+                        name = ob["tpl"] if i == 0 else "%s%d" % (ob["prefix"], i - 1)
+                        self.scene.UpdateObjectTransformation(name, mats[a0 + i].tolist())
+                    blocks.append(ob)
+                    updated += len(diff)
+                    continue
+            if ob is not None:
+                todo_delete.append(ob)
+            v = self.inst_version.get(cid, 0) + 1
+            self.inst_version[cid] = v
+            prefix = "%s_g%d_" % (s, v)
+            tpl = prefix + "t"
+            p = self.object_props(tpl, self.shapes[st["shape"]], matname, [float(x) for x in mats[a0]])
+            p.Set(pyluxcore.Property("scene.objects.%s.id" % tpl, [int(oid)]))
+            if vis.get("camera") is False:
+                p.Set(pyluxcore.Property("scene.objects.%s.camerainvisible" % tpl, [1]))
+            self.scene.Parse(p)
+            cnt = a1 - a0
+            if cnt > 1:
+                self.scene.DuplicateObject(tpl, prefix, cnt - 1, np.ascontiguousarray(mats[a0 + 1:a1].reshape(-1)),
+                                           np.full(cnt - 1, int(oid), dtype=np.uint32))
+            blocks.append({"tpl": tpl, "prefix": prefix, "count": cnt, "a0": a0, "a1": a1})
+            rebuilt += 1
+        todo_delete += old_blocks[nb:]            # l'ensemble a raccourci
+        for ob in todo_delete:
+            self.scene.DeleteObjects(self.block_names(ob))
+        st["blocks"] = blocks
+        st["shape_name"] = self.shapes[st["shape"]]
         self.inst_sets[cid] = st
         self.kind[cid] = "instances"
+        self.total_instances = sum(len(x["matrices"]) for x in self.inst_sets.values())
+        self.last_updated = updated
+        return rebuilt, nb
+
+    # ---------------------------------------------------------------- garde-fou RAM
+    def ram_guard(self, add_instances, add_tris, what):
+        """Etude mega-scenes (docs/megascenes-luxcore.md par. 2 et 5 n. 4) : RAM du
+        serveur ~ 3,3 Ko x instances + 260 o x triangles uniques + 2,3 Go. Si ce
+        qu'il faudrait EN PLUS de ce que le serveur tient deja depasse la RAM
+        physique libre (moins 1 Go de marge), refus clair au lieu de faire paginer
+        la machine (a 10^7 instances : 33 Go)."""
+        inst = self.total_instances + add_instances
+        tris = sum(self.tri_count.values()) + add_tris
+        est = 3.3e3 * inst + 260.0 * tris + 2.3e9
+        free, private = ram_state()
+        if free is None:
+            return
+        need = est - private
+        if need > free - 1.0e9:
+            raise ProtocolError(
+                "scene trop grande pour LuxCore : %s refuse -- %d instances et %d triangles uniques "
+                "demanderaient ~%.1f Go de RAM au serveur, %.1f Go libres (le serveur en tient %.1f). "
+                "Reduire la densite du scatterer, decouper la scene en layers, ou rendre avec le "
+                "moteur natif de Clarisse." % (what, inst, tris, est / 1e9, free / 1e9, private / 1e9))
 
     def mesh_world_area(self, head, payload, matrix):
         """Aire en unites monde du maillage d'un message (points, triangles, matrice)."""
@@ -1261,6 +1490,7 @@ class LuxServer:
             self.obj_material.pop(cid, None)
             self.obj_matrix.pop(cid, None)
             self.motion_objects.discard(cid)
+            self.orphan_tris += self.tri_count.pop(cid, 0)
         elif k == "light":
             self.scene.DeleteLight(s)
             self.env_hidden.discard(cid)
@@ -1276,14 +1506,18 @@ class LuxServer:
             self.textures.discard(cid)
         elif k == "instances":
             st = self.inst_sets.pop(cid, None)
-            if st and st.get("objs"):
-                self.scene.DeleteObjects(st["objs"])
-        elif k == "shape":
+            for b in (st or {}).get("blocks", []):
+                self.scene.DeleteObjects(self.block_names(b))
+            self.total_instances = sum(len(x["matrices"]) for x in self.inst_sets.values())
+        elif k in ("shape", "group"):
             users = [sc for sc, st in self.inst_sets.items() if st["shape"] == cid]
+            users += [g for g in self.groups if any(m == cid for m, _ in self.groups[g]["plan"])]
             if users:
-                raise ProtocolError("forme %r encore utilisee par %s : supprimer les instances avant"
+                raise ProtocolError("forme ou groupe %r encore utilise par %s : les supprimer avant"
                                     % (cid, users[:3]))
             self.shapes.pop(cid, None)
+            self.groups.pop(cid, None)
+            self.orphan_tris += self.tri_count.pop(cid, 0)
         self.cleanup_meshes()
         # PAS de RemoveUnusedMaterials/Textures : ils retiraient de LuxCore un materiau
         # encore defini cote serveur des qu'aucun objet ne l'utilisait a cet instant
@@ -1590,7 +1824,7 @@ class LuxServer:
                         self.obj_shape[o] = (mn, name)
             for scid, st in list(self.inst_sets.items()):
                 if st["material"] == cid:
-                    self.build_set(scid, st)
+                    self.build_set(scid, st, force=True)   # gris par defaut -> vrai materiau
 
     def op_texture(self, head):
         cid = head["id"]
@@ -1633,7 +1867,7 @@ class LuxServer:
 
     # ---------------------------------------------------------------- dispatch
     EDIT_OPS = ("mesh", "xform", "delete", "camera", "light", "material", "texture",
-                "shape", "instances")
+                "shape", "instances", "group")
 
     def handle(self, head, payload):
         op = head.get("op")
@@ -1695,6 +1929,8 @@ class LuxServer:
                     self.op_shape(head, payload)
                 elif op == "instances":
                     self.op_instances(head, payload)
+                elif op == "group":
+                    self.op_group(head, payload)
             finally:
                 if implicit:
                     self.edit_end()

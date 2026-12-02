@@ -546,3 +546,103 @@ jusqu'à ce qu'il n'y ait plus de flou.
 **Vérifié :** les 5 cas de la repro passent (base, objet, caméra, les deux,
 interactif) ; `geo_check.py` a un cas de régression (`mesh` créé avec `motion`,
 final, objet flou) ; les 8 bancs repassent.
+
+## Méga-scènes : instances par blocs, garde-fou RAM, `group` (étude `docs/megascenes-luxcore.md` §5 et §7)
+
+Bancs :
+- `luxcore/tests/megascene_check.py` : scatterer plat de 10⁶ à 10⁷ ; `--server` mesure une autre version (l'« avant ») ; `--guard` teste le garde-fou ;
+- `luxcore/tests/group_check.py` : cas imbriqué prototype × 100 × 100 × N, aplati contre `group`.
+
+### Ensembles d'instances par blocs (n° 2)
+
+- **Découpage :** un ensemble est fait de blocs de `LUX_SERVER_INSTANCE_BLOCK` matrices (10⁵ par défaut). Chaque bloc est un objet modèle plus ses copies (`DuplicateObject`). Le serveur ne garde plus aucune liste de noms : préfixe et compte suffisent, et les noms sont régénérés à la demande pour une suppression.
+- **Édition :** quand forme, matériau, visibilité et id sont inchangés, seules les instances dont la matrice a changé sont **déplacées sur place** (`UpdateObjectTransformation`). Un bloc entier n'est refait que si sa taille change. C'est plus rapide que détruire et recréer, même quand tout bouge (10⁶ : 3,5 s contre 12,8 s).
+- **Nettoyage des maillages :** `RemoveUnusedMeshes` parcourt **tous** les objets (1,2 à 15 s à 10⁶). Il n'est plus appelé par l'op `instances`, ni en général tant qu'il n'y a pas de triangles orphelins. Sur une grosse scène, il attend d'avoir au moins ~512 Mo à libérer.
+- **Conversion des matrices** en Z haut : par permutation de lignes en float32, au lieu d'un produit matriciel en float64. Résultat identique au bit près, 10 fois plus rapide (10⁶ : 0,6 → 0,07 s).
+
+Mesures (320×180, RTPATHOCL interactif, prototype de 960 triangles). Sous les
+mêmes conditions, l'« avant » est la version commitée du serveur.
+
+| | 10⁶ avant | 10⁶ après | 10⁷ (étude) avant | 10⁷ après |
+|---|---|---|---|---|
+| op `instances` (construction) | 9,7 s | 8,4 s | 100 s | 73,6 s |
+| 1re image | 14,3 s | 13,9 s | 148 s (1er rendu) | 122 s |
+| op `instances`, édition de 1 % | 24,1 s | **0,18 s** | 100 s | **7,5 s** |
+| édition de 1 % → image | 28,5 s | **3,9 s** | ~140 s | 51 s |
+| édition globale → image | 26,8 s | **7,7 s** | — | 61 s |
+| RAM privée du serveur | 5,1 Go | 5,0 Go | 33,4 Go | 30,1 Go |
+
+Ce qui reste est **dans LuxCore** : `EndSceneEdit` reconstruit l'arbre OptiX
+de tous les objets, environ 3 s à 10⁶ et 39 à 46 s à 10⁷, et le démarrage de
+session coûte 3 s et 45 s. Un scatterer plat de 10⁷ points reste donc lent
+en interactif. Pour les scatterers imbriqués, la vraie réponse est `group`
+(ci-dessous). À 10⁷, `quit` prend 39 s (destruction de la scène) : le client
+doit l'attendre avant de tuer le serveur.
+
+### Garde-fou RAM (n° 4, côté serveur)
+
+**Estimation :** avant de construire un ensemble ou un maillage, le serveur
+estime sa RAM : ≈ 3,3 Ko × instances + 260 o × triangles uniques (fusionnés
+compris) + 2,3 Go.
+
+**Refus :** si ce qu'il faudrait **en plus** de ce qu'il tient déjà dépasse
+la RAM physique libre moins 1 Go, il répond `error` : « scène trop grande pour
+LuxCore : … N instances et M triangles uniques demanderaient ~X Go de RAM au
+serveur, Y Go libres… réduire la densité, découper en layers, ou rendre avec
+le moteur natif ». Rien n'est construit et la machine ne pagine pas.
+
+**Vérifié** (`megascene_check.py --guard`, machine simulée à 4 Go libres par
+`LUX_SERVER_FAKE_FREE_RAM_GB`) : 10⁶ instances refusées en 0,28 s, serveur
+resté à 0,9 Go. Le cas réel de 10⁷ (35 Go estimés, 43 Go libres) est accepté
+et tient (30 Go).
+
+**Bug corrigé au passage :** la mémoire privée du serveur était lue à 0. Le
+pseudo-handle `GetCurrentProcess()` était passé à ctypes en entier 32 bits.
+
+### Out-of-core (n° 6)
+
+`opencl.outofcore.enable = 0` est posé explicitement dans toutes les
+configurations. Il n'a aucun effet mesuré, et Windows (WDDM) déborde déjà de
+lui-même en mémoire système.
+
+### Op `group` (§7, proposé dans `contract-changes.md`)
+
+**Message :** `{op: "group", id, members: [{shape: <id de forme ou de
+groupe>, count}], arrays: [matrices f32 16 × Σcount]}`, matrices relatives au
+groupe, lignes de `get_item`.
+
+**Traduction LuxCore :** forme `group` (`scene.shapes.<g>.<i>.shape` /
+`.transformation`). LuxCore **fusionne** les membres en un maillage au
+`Parse` ; les objets qui y pointent (`instances.shape = <groupe>`) en sont de
+vraies instances. Un groupe peut contenir un groupe.
+
+**Repère :** les matrices des membres restent en repère Clarisse (seulement
+transposées), car le groupe vit dans l'espace local de l'objet qui le porte.
+Seule la matrice de cet objet passe en Z haut ; sinon la conversion serait
+appliquée deux fois.
+
+**Robustesse :**
+- cycle → `error` ; `delete` d'une forme ou d'un groupe encore utilisé par un ensemble ou un autre groupe → `error` ;
+- une forme ou un groupe redéfini → les groupes qui le contiennent sont refusionnés, en cascade, et leurs ensembles reconstruits ;
+- garde-fou RAM sur les triangles fusionnés.
+
+**Mesures**, cas imbriqué prototype (960 triangles) × 100 × 100 × N, rendu
+final 32 spp, 320×180 :
+
+| | 1re image | RAM privée | Objets LuxCore |
+|---|---|---|---|
+| 10⁶ aplati (avant) | 13,2 s | 5,0 Go | 10⁶ |
+| 10⁶ `g1` (groupe de 100 prototypes) | **1,1 s** | **2,3 Go** | 10⁴ |
+| 10⁶ `g2` (groupe de 100 `g1`) | 1,9–3,4 s | 4,2 Go | 100 |
+| 10⁷ aplati (avant, mesuré ci-dessus) | 122 s | 30,1 Go | 10⁷ |
+| 10⁷ `g1` | **2,0 s** | **2,6 Go** | 10⁵ |
+| 10⁷ `g2` | 1,9 s | 4,2 Go | 10³ |
+
+Les trois variantes rendent **la même image** : écart moyen 0,1 % sur le
+canal « rouge moins bleu », à 10⁶. La redéfinition d'un groupe intérieur
+refusionne le groupe extérieur et reconstruit les instances en 1 s.
+
+**Limites, celles de l'étude :**
+- un groupe = un matériau, un id d'objet et une visibilité ;
+- la fusion coûte ~45 o de VRAM par triangle fusionné : c'est au client de ne grouper que des niveaux intérieurs petits (budget proposé : 10 M triangles) ;
+- pas de flou de bougé à l'intérieur d'un groupe.
