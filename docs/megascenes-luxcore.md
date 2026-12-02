@@ -2,7 +2,7 @@
 
 Mesures du 2026-12-02, RTX 3090 (24 Go), 64 Go de RAM, Clarisse 5.0 SP14,
 LuxCore 2.11.2. Question de Romain : « ça gérera les instances et les
-méga-scènes de Clarisse ? ». Tout ce qui suit est **mesuré** (bancs au §6) ;
+méga-scènes de Clarisse ? ». Tout ce qui suit est **mesuré** (bancs au §8) ;
 les extrapolations sont signalées comme telles. Aucun correctif n'est appliqué :
 le layer et le serveur sont à leurs sessions, les propositions sont au §5.
 
@@ -20,7 +20,10 @@ le layer et le serveur sont à leurs sessions, les propositions sont au §5.
   limite : 10⁷ instances = 6 à 9 Go.
 - **L'imbrication de Clarisse est aplatie** : Clarisse garde 1 000 instances au
   sommet d'un arbre 100 × 100 × 1 000 ; LuxCore reçoit **10 000 000 matrices**.
-  LuxCore n'a qu'un niveau d'instanciation.
+  LuxCore n'a qu'un niveau d'instanciation. **Mais sa forme `group` permet de
+  fusionner les niveaux intérieurs** : ce même cas passe de 226 s / 33 Go à
+  **1,5 s / 1,5 Go** (prototype mesuré, §7) — à adopter pour les scatterers
+  imbriqués.
 - **LuxCore partage bien un maillage entre ses instances en VRAM** (100
   instances d'un maillage de 100 k triangles : 939 Mo, contre 1 415 Mo pour 100
   copies).
@@ -163,12 +166,122 @@ cassera en premier, en montant :
 | 4 | layer + serveur | **Garde-fou** : estimer la RAM du serveur (≈ 3,3 Ko × instances + 260 o × triangles uniques + 2,3 Go) et, au-delà de la RAM libre, refuser avec un message clair (« scène trop grande pour LuxCore : N instances… ») au lieu de faire paginer la machine. | Robustesse (pas de machine figée) |
 | 5 | protocole | Matrices en 3×4 float (48 o au lieu de 64). | −25 % de transfert sur les instances (610 → 460 Mo à 10⁷) ; faible devant le reste |
 | 6 | serveur | Ne pas activer `opencl.outofcore.enable` (aucun effet mesuré) ; garder l'avertissement VRAM existant. | — (évite une fausse piste) |
-| 7 | étude | Sonder `GroupShape` (forme `group`) : si elle instancie sans recopier, elle permettrait de garder un niveau d'imbrication et de diviser le nombre d'objets LuxCore. | Potentiellement ÷100 sur le nombre d'objets pour les scènes imbriquées — **non mesuré** |
+| 7 | layer + serveur + contrat | **Forme `group` pour les niveaux intérieurs de l'imbrication** (mesuré au §7 : elle recopie, mais réduit le nombre d'objets de 10⁷ à 10³). | Cas 100 × 100 × 1 000 : **226 s / 33 Go → 1,5 s / 1,5 Go** (prototype pyluxcore) |
 
 Le n° 1 et le n° 3 relèvent de la session layer, les n° 2 et n° 6 de la
 session serveur, le n° 5 du maître (contrat).
 
-## 6. Bancs
+## 7. La forme `group` de LuxCore : garder l'imbrication — à adopter
+
+Correctif n° 7, mesuré le 2026-12-02 (prototype pyluxcore direct, sans
+`luxcore/server/` ni Clarisse ; même matériel et mêmes réglages que le
+serveur : PATHOCL, CUDA + OptiX, 320×180, 4 spp).
+
+### 7.1 Syntaxe (trouvée par essais, `mega_group_syntax.py`)
+
+```
+scene.shapes.G.type = group
+scene.shapes.G.<i>.shape = <nom d'une forme : maillage, ou autre groupe>
+scene.shapes.G.<i>.transformation = <16 valeurs, matrice LuxCore>
+```
+
+Refusées (« Unknown shape name in a group shape G: shape ») :
+`G.shape.<i>.name`, `G.shape.<i>.shape`, `G.shape.<i>` + `G.transformation.<i>`,
+`G.<forme>.transformation`, `G.<i>.name`. **Un groupe peut contenir un groupe**
+(`G2.<i>.shape = G1` accepté et rendu). Un objet pointe sur un groupe comme
+sur un maillage (`scene.objects.o.shape = G`), et `DuplicateObject` marche
+dessus.
+
+### 7.2 Recopie-t-il ? Oui — c'est une fusion, pas une instance
+
+À la relecture (`Scene.ToProperties`), l'objet ne référence plus `G` mais un
+maillage appliqué (`…objects.o.ply`, `…appliedtransformation`) : le groupe est
+fusionné en **un maillage** au `Parse`. La VRAM le confirme : `g2` (groupe de
+100 × 100 = 10 000 prototypes de 968 triangles = 9,68 M triangles) coûte
+**434 Mo de plus** que `g1` (groupe de 100 prototypes), soit **45 o par
+triangle fusionné** — le tarif d'un maillage unique (49 o/triangle, §3). Les
+objets qui pointent sur le groupe, eux, sont de vraies instances (le groupe
+fusionné n'existe qu'une fois en VRAM).
+
+Donc `group` ne remplace pas l'instanciation : il permet de **recopier les
+niveaux intérieurs d'une imbrication, tant qu'ils sont petits, et d'instancier
+le niveau extérieur**. C'est exactement ce qui manque : le coût de LuxCore est
+le **nombre d'objets**, pas le nombre de triangles d'un niveau intérieur.
+
+### 7.3 Mesures sur le cas imbriqué 100 × 100 × 1 000 (`mega_group_probe.py`)
+
+| Variante | Objets LuxCore | Triangles fusionnés (VRAM) | Construction de la scène | Jusqu'à l'image | RAM (privée / pic de travail) | VRAM LuxCore |
+|---|---|---|---|---|---|---|
+| serveur actuel, aplati (§2, `nest3_1e7`) | 10⁷ | 968 | 100 s (op `instances`) | **226 s** (2 rendus) ; 1er rendu 148 s | **33,5 Go** / 27,5 Go | 6 à 9 Go (global) |
+| `g1` : G1 = 100 prototypes ; 10⁵ objets de G1 | 10⁵ | 96 800 | 0,66 s | **1,64 s** | 2,9 Go / 0,6 Go | **987 Mo** |
+| `g2` : G2 = 100 × G1 ; 10³ objets de G2 | 10³ | 9,68 M | 0,24 s | **1,54 s** | 4,2 Go / 1,5 Go | **1 421 Mo** |
+
+Même cas à 10⁶ (100 × 100 × 100) : aplati 9,4 s / 5,1 Go / 1 411 Mo ;
+`g1` 0,6 s / 2,6 Go / 944 Mo ; `g2` 1,3 s / 4,2 Go / 1 420 Mo. LuxCore compte
+bien 9,68 × 10⁹ triangles (resp. 9,68 × 10⁸) dans les trois variantes : toutes
+les instances sont rendues.
+
+Le témoin aplati à 10⁷ vient du vrai serveur (§2) ; en pyluxcore direct, je
+ne l'ai rendu qu'à 10⁶ (9,4 s contre 19,9 s par le serveur : le reste est le
+coût du serveur et du double rendu).
+
+Gain sur le cas demandé : **×140 en temps, ×20 en RAM, ×4 à ×6 en VRAM**.
+`g1` (fusionner le seul niveau intérieur) donne déjà presque tout, avec la
+VRAM la plus basse.
+
+### 7.4 Limites
+
+- **Budget de recopie** : fusionner un niveau coûte ~45 o par triangle
+  fusionné. Un scatterer intérieur de 10⁴ points d'un prototype de 100 k
+  triangles = 10⁹ triangles = 45 Go : **impossible**. Règle : fusionner un
+  niveau seulement si (points × triangles du prototype) reste sous un budget,
+  par exemple **10 M triangles (~0,5 Go)** ; sinon, l'instancier comme
+  aujourd'hui (objets aplatis).
+- **Un matériau par groupe** : le groupe devient un seul maillage, donc un
+  seul matériau, un seul id d'objet (AOV `lux_object_id` / masques) et une
+  seule visibilité. Un scatterer à plusieurs prototypes de matériaux
+  différents → un groupe par (niveau, matériau).
+- **Édition** : changer le niveau extérieur ne touche que ses objets (10³ ou
+  10⁵ matrices) ; changer un niveau intérieur refait la fusion (0,2 s pour
+  10⁴ membres de 968 triangles ; proportionnelle aux triangles fusionnés).
+- Non mesuré : flou de bougé à l'intérieur d'un groupe (la fusion fige les
+  matrices intérieures ; seul le niveau extérieur peut porter `motion`) ;
+  groupes de plusieurs millions de membres (les propriétés sont construites
+  une par membre en Python : 0,2 s pour 10⁴, à vérifier à 10⁶).
+
+### 7.5 Verdict : à adopter
+
+Pour les scatterers imbriqués de Clarisse (le cas « méga-scène » typique :
+forêts de bosquets d'arbres), `group` ramène LuxCore dans la course : 10⁷
+instances imbriquées en 1,5 s au lieu de près de 4 min, sans dépasser 1,5 Go
+de VRAM. Pour un scatterer **plat** de 10⁷ points, il n'apporte rien (pas de
+niveau intérieur à fusionner) : là, les correctifs n° 1 à n° 3 restent la voie.
+
+**Côté Clarisse (session layer)** : ne plus aplatir par
+`ModuleSceneObject::get_geometries`, mais descendre l'arbre :
+`ModuleSceneObjectTree::get_base_objects()` (les prototypes — pour un
+scatterer de scatterer, ce sont les arbres du niveau inférieur),
+`get_instances()` (indice de prototype par instance) et
+`get_instance_final_matrix(k, 0)` (`module_scene_object_tree.h`, déjà
+appelées par le diagnostic du layer). Pour chaque arbre intérieur dont
+(instances × triangles) tient dans le budget : un message `group` ; sinon,
+aplatir ce sous-arbre comme aujourd'hui. **À vérifier par la session layer :
+`get_instance_final_matrix` rend-il la matrice relative à l'arbre parent ou
+la matrice monde** (la composition des niveaux en dépend).
+
+**Changement de contrat proposé** (écrit aussi dans `docs/contract-changes.md`) :
+
+- Nouvel op **`group`** `{id, members: [{shape: <id de forme ou de groupe>,
+  count: n}, …], material?}` + tableau `matrices` (f32, 16 × Σn, convention
+  des matrices du contrat, matrice de chaque membre **relative au groupe**).
+  Le serveur pose `scene.shapes.<g>.type = group`, `.<i>.shape`,
+  `.<i>.transformation`, et garde la table id → forme comme pour `shape`.
+- `instances.shape` peut désigner un `group`.
+- `delete` d'un `group` encore utilisé → `error` (comme pour `shape`).
+- Un `group` qui change → le serveur reconstruit les ensembles `instances`
+  qui l'utilisent (comme pour `shape`).
+
+## 8. Bancs
 
 - `native/tests/mega_run.py` (Python 3.13) — matrice des cas, cnode tué par
   PID au-delà du délai ; sorties dans `native/build/mega_out/<cas>_<moteur>/`
@@ -182,6 +295,8 @@ session serveur, le n° 5 du maître (contrat).
 - `native/tests/mega_lux_probe.py` — sonde pyluxcore directe (instances
   partagées ou copiées, `accelerator.instances.enable`, `opencl.outofcore.enable`).
 - `native/tests/mega_vram_ballast.py` — lest de VRAM par l'API driver CUDA.
+- `native/tests/mega_group_syntax.py` — syntaxe de la forme LuxCore `group` (essais).
+- `native/tests/mega_group_probe.py` — cas imbriqué A × B × C : `flat`, `g1`, `g2` (forme `group`). `python tests/mega_group_probe.py g2 100 100 1000`.
 
 Précautions : une autre session faisait tourner son banc layer (cnode + faux
 serveur) pendant la matrice ; d'où les VRAM globales en ordre de grandeur
