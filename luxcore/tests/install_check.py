@@ -15,7 +15,9 @@ Cas :
      (PIP_NO_INDEX=1) -> code 3, message « pas d'acces a Internet », le reglage
      n'est PAS remplace par ce Python ;
   5. vraie construction d'un module (hello, sources « touchees ») par la boucle
-     de install_luxcore -> DLL reconstruite, puis « a jour » au passage suivant.
+     de install_luxcore -> DLL reconstruite, puis « a jour » au passage suivant ;
+  6. module sans source .cpp (fiber_pull : chantier en pause, un .cid seul) ->
+     « pas de source, ignore », code 0 en mode auto (pas de code 4).
 Rien n'est telecharge : les paquets sont deja la (cas 3) ou pip est hors ligne (4).
 """
 import glob
@@ -152,6 +154,18 @@ def main():
     check("5. construction reelle (hello) puis « a jour »",
           code == 0 and rebuilt and "hello" in out and "a jour" in out2 and code2 == 0,
           "code %d en %.0f s, DLL refaite %s ; 2e passage code %d" % (code, dt, rebuilt, code2))
+
+    # 6. module sans .cpp ignore (au lieu d'un echec de build a chaque installation)
+    nocpp = [m for m in IL.native_modules()
+             if not glob.glob(os.path.join(REPO, "native", m, "*.cpp")) and not IL.NOT_SHIPPED.search(m)]
+    if nocpp:
+        code, out, dt = run([PY, os.path.join("luxcore", "install_luxcore.py"), "--build", "auto",
+                             "--modules"] + nocpp + ["--no-prefill"], timeout=600)
+        check("6. module sans source (%s) -> ignore, code 0" % ", ".join(nocpp),
+              code == 0 and all(("%-18s pas de source, ignore" % m) in out for m in nocpp),
+              "code %d" % code)
+    else:
+        check("6. module sans source", True, "aucun dans native/ aujourd'hui (rien a verifier)")
 
     bad = [c for c in CHECKS if not c[1]]
     with open(os.path.join(OUT, "install_check.json"), "w", encoding="utf-8") as f:

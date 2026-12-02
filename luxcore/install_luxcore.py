@@ -335,6 +335,10 @@ def build_native(mode, only=None):
             continue
         if NOT_SHIPPED.search(m):
             continue
+        if not glob.glob(os.path.join(NATIVE, m, "*.cpp")):
+            # chantier en pause (ex. fiber_pull : un .cid seul) : build.py echouerait
+            say("  %-18s pas de source, ignore" % m)
+            continue
         why = stale(m)
         if not why:
             say("  %-18s a jour" % m)
