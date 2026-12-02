@@ -320,8 +320,9 @@ o = ops(got)
 verdict(o[:2] == ["hello", "begin"] and "end" in o and o.index("end") < o.index("render"),
         "ordre hello, begin, ..., end, render : %s" % o)
 meshes = dict((e["id"], e) for e in msgs(got) if e["op"] == "mesh")
-verdict(set(meshes) == set([ball_id, floor_id]),
-        "polymeshes exportees : %s (la GeometrySphere primitive est ignoree)" % sorted(meshes))
+prim_id = prim.get_full_name()
+verdict(set(meshes) == set([ball_id, floor_id, prim_id]),
+        "geometries exportees : %s (la GeometrySphere primitive est tessellee par le layer)" % sorted(meshes))
 b = meshes.get(ball_id, {})
 verdict(b.get("triangles", 0) > 0 and b.get("normals") is not None,
         "sphere : %s sommets, %s triangles, normales=%s, uvs=%s"

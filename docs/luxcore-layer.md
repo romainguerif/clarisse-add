@@ -432,3 +432,57 @@ canvas de la pyramide (`get_pyramid_source_image`, déjà utilisé par la voie 0
 de la sonde) au lieu de rendre un canvas à nous. Non fait.
 
 Instances (critère 4) : pas encore — bloc « géométries » du v2.
+
+Avec instances (même banc, `LUX_PERF_INSTANCES=10000`) : grille d'1 M de
+triangles **+ un scatterer de 10 000 sphères** (2,2 M de triangles instanciés,
+1 seule forme de 224 triangles + 10 000 matrices) — export complet **235 ms**,
+déplacement du scatterer **5 ms** (les matrices seules), mémoire inchangée.
+
+---
+
+## 10. Géométries v2 : primitives, subdivision, instances
+
+Sonde : `native/tests/luxcore_layer_geo_probe.py` avec `LUX_LAYER_DIAG=1` (le
+layer journalise, pour chaque objet, ce que rendent `get_geometry`,
+`get_tessellation`, `get_geometries` et l'API des arbres). Mesuré :
+
+| Objet Clarisse | `get_geometry` / `get_tessellation` | Ce que le layer envoie |
+|---|---|---|
+| `GeometryPoly*`, Alembic/USD mesh | `PolyMesh` / `PolyMeshSmoothed` | `mesh` (comme avant) |
+| polymesh avec `enable_subdivision_surface` | `PolyMesh` / `TessellationMesh` | `mesh` = la **cage** + `subdiv` = `raytrace_tessellation_level` (1..6) ; subdivision faite au serveur (forme LuxCore `subdiv`) |
+| `GeometrySphere`, `GeometryBox`, `GeometryCylinder` | l'objet analytique lui-même, **aucun maillage** | `mesh` tessellé par le layer (`lux_prims.h`) : sphère 64×32, boîte 12 triangles, cylindre 64 segments ± couvercles (`show_caps`). Formes mesurées : centrées, cylindre d'axe Y, `size` = dimensions totales |
+| `GeometryPointCloud` (et toute `GeometryParticle`) | `ParticleCloud` | rien : c'est un support d'instances |
+| `SceneObjectScatterer`, `SceneObjectCombiner` (tout `SceneObjectTree`) | — | `get_geometries` : une entrée par instance (prototype, matrice monde). Une **`shape`** par prototype, envoyée une fois, et un ensemble **`instances`** par (arbre, prototype) |
+| autres (volumes, fur, `GeometryUsd*` analytiques…) | — | ignoré, un avertissement par objet |
+
+API (toutes trouvées dans les en-têtes) : `ModuleGeometry::get_tessellation`
+(`module_geometry.h:213`), `ModuleSceneObject::get_geometries`
+(`module_scene_object.h:665`, virtuelle — **vtable vérifiée** : combiner et
+scatterer rendent les bonnes matrices), `ModuleSceneObjectGeometry::
+get_scene_object / get_global_matrix`, `ModuleSceneObjectTree::
+get_base_objects / get_instance_count / get_instance_final_matrix /
+get_support` (`module_scene_object_tree.h`, exportées),
+`ModuleObject::get_resource` (`module_object.h:422`, appel qualifié),
+`CoreBaseObject::get_class_info_name` (`core_base_object.h:36`).
+
+Ops nouveaux (`shape`, `instances`, `mesh.subdiv`) : demande dans
+`docs/contract-changes.md`, envoyée à la session serveur.
+
+**Piège pour les scripts** : la liste de prototypes d'un scatterer est une
+**table** (`geometry`, `id`, `probability`). Remplir la seule colonne
+`geometry` laisse le scatterer vide — 0 instance, même pour le moteur de
+Clarisse. Il faut `AddValues` sur les trois colonnes.
+
+### Banc — `luxcore_layer_run.py --geo` : **13 verdicts, 0 échec**
+
+Faux serveur (valide `shape`/`instances`/`subdiv`) : sphère analytique de
+rayon 0,75 → boîte englobante ±0,75 ; boîte 1×2×3 → 12 triangles ±(0,5, 1,
+1,5) ; cylindre r 0,25 h 2 fermé ; polysphère subdivisée → cage + `subdiv=3` ;
+nuage support non envoyé ; scatterer → 1 forme + 50 instances ; combiner → 2
+ensembles d'1 instance, matrice = place de la boîte (2, 1, 0) ; déplacement du
+scatterer → `instances` seul (x +3 mesuré) ; prototype modifié → `shape` +
+`instances` ; scatterer supprimé → ensemble et forme retirés.
+
+Reste : les shading groups multiples (un `mesh` par groupe, v2.3) arrivent
+avec le bloc matériaux ; le rendu réel des instances attend les ops côté
+serveur.

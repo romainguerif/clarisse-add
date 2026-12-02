@@ -134,6 +134,39 @@ def validate(h, payload, state):
         if not state["open"]:
             errs.append("end sans begin")
         state["open"] = False
+    elif op == "shape":
+        if not state["open"]:
+            errs.append("shape hors d'un lot begin/end")
+        if not isinstance(h.get("id"), str) or not h["id"].startswith("shape:"):
+            errs.append("id de forme attendu 'shape:<prototype>'")
+        if "matrix" in h:
+            errs.append("une forme n'a pas de matrice")
+        arrs = check_arrays(h, payload, errs)
+        check_geometry(arrs, errs)
+        if "points" in arrs:
+            info["vertices"] = len(arrs["points"]) // 3
+            info["triangles"] = len(arrs.get("triangles", [])) // 3
+        state.setdefault("shapes", set()).add(h.get("id"))
+    elif op == "instances":
+        if not state["open"]:
+            errs.append("instances hors d'un lot begin/end")
+        if h.get("shape") not in state.get("shapes", set()):
+            errs.append("forme %r inconnue (shape doit venir avant)" % h.get("shape"))
+        if "material" not in h:
+            errs.append("material doit etre present")
+        arrs = check_arrays(h, payload, errs)
+        mats = arrs.get("matrices")
+        if mats is None or len(mats) % 16:
+            errs.append("matrices : multiple de 16 attendu")
+        else:
+            n = len(mats) // 16
+            info["instances"] = n
+            for k in range(n):
+                row = mats[16 * k + 12:16 * k + 16]
+                if abs(row[0]) + abs(row[1]) + abs(row[2]) > 1e-6 or abs(row[3] - 1) > 1e-6:
+                    errs.append("matrice %d : derniere ligne != 0 0 0 1" % k)
+                    break
+            info["first_t"] = [round(mats[3], 4), round(mats[7], 4), round(mats[11], 4)] if n else []
     elif op in ("mesh", "xform", "delete", "camera", "light"):
         if not state["open"]:
             errs.append("%s hors d'un lot begin/end" % op)
@@ -142,6 +175,8 @@ def validate(h, payload, state):
         if op in ("mesh", "xform", "camera", "light"):
             check_matrix(h, errs)
         if op == "mesh":
+            if "subdiv" in h and not (isinstance(h["subdiv"], int) and 1 <= h["subdiv"] <= 6):
+                errs.append("subdiv : entier 1..6 attendu")
             if "material" not in h or not (h["material"] is None or isinstance(h["material"], str)):
                 errs.append("material doit etre present (null ou id)")
             arrs = check_arrays(h, payload, errs)
@@ -289,7 +324,7 @@ class Fake(object):
                 entry = {"event": "msg", "op": head.get("op"), "ok": not errs, "errors": errs,
                          "payload": len(payload)}
                 for k in ("id", "kind", "mode", "caustics", "halt_spp", "width", "height", "shm", "fov_deg",
-                          "intensity", "color", "cone_deg", "size", "file", "material", "camera_visible"):
+                          "intensity", "color", "cone_deg", "size", "file", "material", "camera_visible", "subdiv", "shape"):
                     if k in head:
                         entry[k] = head[k]
                 if head.get("op") in ("mesh", "xform", "camera", "light"):

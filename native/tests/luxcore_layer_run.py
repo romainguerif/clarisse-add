@@ -296,7 +296,30 @@ def perf(out, env, real):
     return "perf terminee" in raw and "EXCEPTION_ACCESS_VIOLATION" not in raw
 
 
+def geo(out, env):
+    """Banc des geometries v2 (primitives, subdivision, instances)."""
+    gdir = os.path.join(out, "geo")
+    shutil.rmtree(gdir, ignore_errors=True)
+    os.makedirs(gdir)
+    genv = dict(env)
+    genv["CLARISSE_ADD_OUT"] = gdir
+    genv["CLARISSE_LUX_FAKE_LOG"] = os.path.join(gdir, "fake_server.jsonl")
+    genv["CLARISSE_LUX_SERVER_SCRIPT"] = os.path.join(HERE, "luxcore_layer_fake_server.py")
+    raw, lines = run_cnode("luxcore_layer_geo.py", genv, os.path.join(gdir, "cnode.log"), 300)
+    verdicts = [l for l in lines if "VERDICT" in l]
+    failed = [l for l in verdicts if "ECHEC" in l]
+    if "BILAN" not in raw or "EXCEPTION_ACCESS_VIOLATION" in raw:
+        failed.append("cnode n'est pas alle au bout")
+    return verdicts, failed
+
+
 def main():
+    if "--geo" in sys.argv:
+        out = os.path.join(NATIVE, "build", "luxcore_layer_out")
+        verdicts, failed = geo(out, dict(os.environ))
+        print("")
+        print("banc geometries : %d verdicts, %d echecs" % (len(verdicts), len(failed)))
+        return 0 if verdicts and not failed else 1
     if "--perf" in sys.argv:
         out = os.path.join(NATIVE, "build", "luxcore_layer_out")
         ok = perf(out, dict(os.environ), "--real" in sys.argv)

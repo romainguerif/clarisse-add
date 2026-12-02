@@ -41,6 +41,7 @@
 #include <module_scene_item.h>
 #include <module_geometry.h>
 #include <module_light.h>
+#include <module_scene_object_tree.h>
 #include <image_canvas.h>
 #include <image_handle.h>
 #include <image_map.h>
@@ -53,6 +54,7 @@
 
 #include "lux_link.h"
 #include "lux_font.h"
+#include "lux_prims.h"
 
 #include <atomic>
 #include <deque>
@@ -395,6 +397,8 @@ public:
     bool m_exported = false;              // export complet fait sur ce serveur
     std::map<std::string, Matrix16> m_mesh_matrix;
     std::map<std::string, uint64_t> m_mesh_sig;
+    std::map<std::string, uint64_t> m_shape_sig;   // shape:<prototype> -> empreinte
+    std::map<std::string, uint64_t> m_set_sig;     // <arbre>|<prototype> -> empreinte des matrices
     std::map<std::string, std::string> m_light_sig;
     std::string m_camera_sig;
     std::string m_render_sig;
@@ -423,6 +427,7 @@ public:
     std::chrono::steady_clock::time_point m_nudge_time;
 
     // --- compteurs pour le banc ---------------------------------------------
+    unsigned m_sent_shape = 0, m_sent_instances = 0;
     unsigned m_sent_mesh = 0, m_sent_xform = 0, m_sent_delete = 0, m_sent_light = 0, m_sent_camera = 0;
 
     long attr_long(const char *name, long fallback) const {
@@ -703,6 +708,196 @@ public:
         LWARN(m_name << " : " << text);
     }
 
+    // Sonde (LUX_LAYER_DIAG=1) : ce que Clarisse rend pour un objet de scene,
+    // par toutes les voies candidates. Sert a choisir la voie de lecture des
+    // primitives, subdivisions et instances (docs/luxcore-layer.md §10).
+    void diagnose(OfObject *obj) {
+        std::ostringstream s;
+        s << "DIAG " << str(obj->get_full_name()) << " (" << str(obj->get_class_name()) << ")";
+        ModuleSceneObject *so = obj->get_module<ModuleSceneObject>();
+        ModuleGeometry *geo = obj->get_module<ModuleGeometry>();
+        s << " so=" << (so ? 1 : 0) << " geo=" << (geo ? 1 : 0);
+        if (geo) {
+            const GeometryObject *g = geo->get_geometry(true);
+            const GeometryObject *t = geo->get_tessellation(true);                // module_geometry.h:213
+            s << " geometry=" << (g ? str(g->get_class_info_name()) : std::string("-"))
+              << " tessellation=" << (t ? str(t->get_class_info_name()) : std::string("-"));
+            const PolyMesh *tp = t ? CoreBaseObject::cast<PolyMesh>(t) : 0;
+            if (tp) s << " (tess polymesh " << tp->get_polygon_count() << " polygones)";
+        }
+        if (so) {
+            CoreArray<ModuleSceneObjectGeometry> gs;
+            so->get_geometries(gs);                                              // module_scene_object.h:665
+            s << " get_geometries=" << gs.get_count();
+            std::map<const void *, int> distinct;
+            for (unsigned k = 0; k < gs.get_count(); ++k) distinct[gs[k].get_base_geometry()]++;
+            s << " (bases distinctes " << distinct.size() << ")";
+            for (unsigned k = 0; k < gs.get_count() && k < 3; ++k) {
+                const GeometryObject *b = gs[k].get_base_geometry();
+                const GMathMatrix4x4d& m = gs[k].get_global_matrix();
+                s << " [" << k << ": " << (b ? str(b->get_class_info_name()) : std::string("-"))
+                  << " so=" << (gs[k].get_scene_object() ? str(gs[k].get_scene_object()->get_object_name()) : std::string("-"))
+                  << " t=(" << m.get_item(0, 3) << "," << m.get_item(1, 3) << "," << m.get_item(2, 3) << ")"
+                  << " sg+" << gs[k].get_shading_group_offset() << "]";
+            }
+            s << " shading_groups=" << so->get_shading_group_count();
+        }
+        if (ModuleSceneObjectTree *tree = obj->get_module<ModuleSceneObjectTree>()) {
+            s << " AVANT instances=" << tree->get_instance_count();
+            // Les ressources de l'arbre se construisent a la demande : on les
+            // reclame, comme le ferait un moteur de rendu. Appel qualifie (sans
+            // vtable), module_object.h:422.
+            const int ids[4] = { ModuleSceneObjectTree::RESOURCE_ID_BASE_OBJECTS, ModuleSceneObjectTree::RESOURCE_ID_TOPOLOGY,
+                                 ModuleSceneObjectTree::RESOURCE_ID_MATRICES, ModuleSceneObjectTree::RESOURCE_ID_TREE };
+            for (int r = 0; r < 4; ++r) {
+                const ResourceData *rd = tree->ModuleObject::get_resource(ids[r]);
+                s << " res" << r << "=" << (rd ? 1 : 0);
+            }
+            const GMathBbox3d bb = tree->get_bbox(true, 0);
+            s << " bbox_x=(" << bb[0][0] << ".." << bb[1][0] << ")";
+            s << " objets=" << tree->get_object_count() << " APRES instances=" << tree->get_instance_count();
+            CoreArray<GMathMatrix4x4d> mats;
+            tree->get_instance_matrices(mats);
+            s << " get_instance_matrices=" << mats.get_count();
+            CoreArray<ModuleSceneObjectGeometry> gs2;
+            tree->get_geometries(gs2, 0);
+            s << " get_geometries(2e)=" << gs2.get_count();
+            const CoreBasicArray<ModuleSceneObject *>& bases = tree->get_base_objects();   // module_scene_object_tree.h
+            const CoreBasicArray<unsigned int>& inst = tree->get_instances();
+            const unsigned n = tree->get_instance_count();
+            s << " ARBRE bases=" << bases.get_count() << " instances=" << n << " (tableau " << inst.get_count() << ")";
+            for (unsigned k = 0; k < bases.get_count() && k < 3; ++k)
+                s << " base" << k << "=" << (bases[k] ? str(bases[k]->get_object_name()) : std::string("-"));
+            for (unsigned k = 0; k < n && k < 3; ++k) {
+                const GMathMatrix4x4d m = tree->get_instance_final_matrix(k, 0);
+                s << " inst" << k << "(base " << (k < inst.get_count() ? (int)inst[k] : -1) << ") t=("
+                  << m.get_item(0, 3) << "," << m.get_item(1, 3) << "," << m.get_item(2, 3) << ")";
+            }
+            if (ModuleGeometry *sup = tree->get_support()) {
+                const GeometryObject *sg = sup->get_geometry(true);
+                s << " support=" << str(sup->get_object_name()) << " ("
+                  << (sg && sg->get_point_cloud() ? (int)sg->get_point_cloud()->get_point_count() : -1) << " points)";
+            }
+        }
+        LLOG(m_name << " : " << s.str());
+    }
+
+    // La geometrie d'un objet, prete a partir. Polymesh (et sa subdivision,
+    // laissee au serveur : la cage + le niveau) ou primitive analytique
+    // tessellee ici (lux_prims.h). Rend faux, avec la raison, sinon.
+    static bool object_mesh(OfObject *obj, ModuleGeometry *geo, MeshData& md, int& subdiv, std::string& why) {
+        subdiv = 0;
+        const GeometryObject *g = geo->get_geometry(true);                     // module_geometry.h:189
+        if (const PolyMesh *mesh = g ? CoreBaseObject::cast<PolyMesh>(g) : 0) {
+            if (!read_polymesh(*mesh, md)) { why = "maillage vide ou illisible"; return false; }
+            const OfAttr *sd = obj->get_attribute("enable_subdivision_surface");
+            if (sd && sd->get_bool()) {
+                // GeometryPolymesh.html : `raytrace_tessellation_level` est le
+                // niveau de rendu quand `subdivision_level_mode` vaut Fixed.
+                const OfAttr *lvl = obj->get_attribute("raytrace_tessellation_level");
+                subdiv = lvl ? (int)lvl->get_long() : 2;
+                if (subdiv < 1) subdiv = 1;
+                if (subdiv > 6) subdiv = 6;
+                md.note += ", subdivision niveau " + std::to_string(subdiv) + " (au serveur)";
+            }
+            return true;
+        }
+        auto num = [&](const char *n, int i, double fb) {
+            const OfAttr *a = obj->get_attribute(n);
+            return a ? a->get_double(i) : fb;
+        };
+        luxprims::Mesh pm;
+        if (obj->is_kindof("GeometrySphere")) {
+            luxprims::sphere(pm, num("radius", 0, 0.5));
+        } else if (obj->is_kindof("GeometryBox")) {
+            luxprims::box(pm, num("size", 0, 1.0), num("size", 1, 1.0), num("size", 2, 1.0));
+        } else if (obj->is_kindof("GeometryCylinder")) {
+            const OfAttr *caps = obj->get_attribute("show_caps");
+            luxprims::cylinder(pm, num("radius", 0, 0.5), num("height", 0, 1.0), caps && caps->get_bool());
+        } else {
+            why = "type de geometrie non pris en charge (" + std::string(g ? str(g->get_class_info_name()) : "aucune geometrie") + ")";
+            return false;
+        }
+        md.points.swap(pm.points);
+        md.normals.swap(pm.normals);
+        md.uvs.swap(pm.uvs);
+        md.triangles.swap(pm.triangles);
+        md.note = "primitive " + str(obj->get_class_name()) + " tessellee par le layer";
+        return true;
+    }
+
+    static Arrays mesh_arrays(const MeshData& md) {
+        Arrays arr;
+        arr.add("points", "f32", md.points.data(), md.points.size());
+        arr.add("triangles", "u32", md.triangles.data(), md.triangles.size());
+        if (!md.normals.empty()) arr.add("normals", "f32", md.normals.data(), md.normals.size());
+        if (!md.uvs.empty()) arr.add("uvs", "f32", md.uvs.data(), md.uvs.size());
+        return arr;
+    }
+
+    // Un arbre d'instances. ModuleSceneObject::get_geometries rend une entree
+    // par instance -- objet prototype, geometrie, matrice monde (mesure :
+    // 50 entrees pour un scatterer de 50 points, 1 seule base). On en tire
+    // une forme par prototype (`shape`, envoyee une fois) et un ensemble
+    // `instances` par (arbre, prototype) portant les matrices.
+    void sync_tree(OfObject *obj, ModuleSceneObjectTree *tree, bool geometry_maybe_changed, Edits& ed,
+                   std::map<std::string, bool>& shapes_present, std::map<std::string, bool>& sets_present) {
+        const std::string tid = str(obj->get_full_name());
+        CoreArray<ModuleSceneObjectGeometry> gs;
+        tree->get_geometries(gs, 0);                                            // module_scene_object.h:665
+        std::map<ModuleSceneObject *, std::vector<float>> matrices;
+        std::vector<ModuleSceneObject *> order;
+        for (unsigned k = 0; k < gs.get_count(); ++k) {
+            ModuleSceneObject *so = gs[k].get_scene_object();
+            if (!so || !so->get_object()) continue;
+            std::vector<float>& m = matrices[so];
+            if (m.empty()) order.push_back(so);
+            const GMathMatrix4x4d& g = gs[k].get_global_matrix();
+            for (unsigned r = 0; r < 4; ++r)
+                for (unsigned c = 0; c < 4; ++c) m.push_back((float)g.get_item(r, c));
+        }
+        for (ModuleSceneObject *so : order) {
+            OfObject *po = so->get_object();
+            const std::string pid = str(po->get_full_name());
+            const std::string shape_id = "shape:" + pid, set_id = tid + "|" + pid;
+            // La forme : relue seulement si la geometrie a pu changer.
+            if (!m_shape_sig.count(shape_id) || geometry_maybe_changed) {
+                ModuleGeometry *pgeo = po->get_module<ModuleGeometry>();
+                MeshData md;
+                int subdiv = 0;
+                std::string why = "pas une geometrie";
+                if (!pgeo || !object_mesh(po, pgeo, md, subdiv, why)) {
+                    warn_once("geo:" + shape_id, tid + " : prototype " + pid + " : " + why + ", instances ignorees");
+                    continue;
+                }
+                Arrays arr = mesh_arrays(md);
+                const uint64_t sig = fnv1a(arr.payload) ^ (uint64_t)subdiv;
+                if (!m_shape_sig.count(shape_id) || m_shape_sig[shape_id] != sig) {
+                    m_shape_sig[shape_id] = sig;
+                    m_set_sig.erase(set_id);    // la forme a change : renvoyer l'ensemble
+                    ed.add("{\"op\":\"shape\",\"id\":" + json_escape(shape_id)
+                           + (subdiv ? ",\"subdiv\":" + std::to_string(subdiv) : std::string())
+                           + ",\"arrays\":" + arr.json() + "}", std::move(arr.payload),
+                           "shape " + shape_id + " : " + std::to_string(md.triangles.size() / 3) + " triangles, " + md.note);
+                    ++m_sent_shape;
+                }
+            }
+            shapes_present[shape_id] = true;
+            const std::vector<float>& m = matrices[so];
+            std::vector<char> bytes((const char *)m.data(), (const char *)(m.data() + m.size()));
+            const uint64_t sig = fnv1a(bytes) ^ m_shape_sig[shape_id];
+            sets_present[set_id] = true;
+            if (m_set_sig.count(set_id) && m_set_sig[set_id] == sig) continue;
+            m_set_sig[set_id] = sig;
+            Arrays arr;
+            arr.add("matrices", "f32", m.data(), m.size());
+            ed.add("{\"op\":\"instances\",\"id\":" + json_escape(set_id) + ",\"shape\":" + json_escape(shape_id)
+                   + ",\"material\":null,\"arrays\":" + arr.json() + "}", std::move(arr.payload),
+                   "instances " + set_id + " : " + std::to_string(m.size() / 16) + " instances de " + shape_id);
+            ++m_sent_instances;
+        }
+    }
+
     void sync_scene(bool full, int dirt, Edits& ed) {
         OfObject *layer = get_object();
         // On n'empreinte les geometries que si la salissure n'est pas QUE du
@@ -713,20 +908,33 @@ public:
         // Seulement si __geometries__ a ete sali (ou export complet). Les
         // lumieres et la camera, elles, sont toujours recomparees : quelques
         // octets chacune.
-        std::map<std::string, bool> present;
+        std::map<std::string, bool> present, shapes_present, sets_present;
         const bool geometry_dirty = full || dirt != 0;
         if (!geometry_dirty) {
             for (auto& kv : m_mesh_sig) present[kv.first] = true;
+            for (auto& kv : m_shape_sig) shapes_present[kv.first] = true;
+            for (auto& kv : m_set_sig) sets_present[kv.first] = true;
         } else if (ModuleGroup *group = group_of(layer, "__geometries__")) {
             CoreArray<OfObject *> objects;
             group->get_objects(objects);              // module_group.h:84
             for (unsigned i = 0; i < objects.get_count(); ++i) {
                 OfObject *obj = objects[i];
                 if (!obj) continue;
-                ModuleGeometry *geo = obj->get_module<ModuleGeometry>();   // of_object.h:209
-                if (!geo) continue;
+                if (full && getenv("LUX_LAYER_DIAG")) diagnose(obj);
                 const OfAttr *hidden = obj->get_attribute("unseen_by_renderer");
                 if (hidden && hidden->get_bool()) continue;
+                // Arbres d'instances (scatterer, combiner, instanceurs USD...) :
+                // une forme par prototype, des matrices par instance.
+                if (ModuleSceneObjectTree *tree = obj->get_module<ModuleSceneObjectTree>()) {
+                    sync_tree(obj, tree, geometry_maybe_changed, ed, shapes_present, sets_present);
+                    continue;
+                }
+                ModuleGeometry *geo = obj->get_module<ModuleGeometry>();   // of_object.h:209
+                if (!geo) continue;
+                if (obj->is_kindof("GeometryParticle")) {
+                    // Nuages de points : supports d'instances, pas des surfaces.
+                    continue;
+                }
                 const std::string id = str(obj->get_full_name());
                 const Matrix16 matrix = to16(geo->get_global_matrix());   // module_scene_item.h:194
                 const bool known = m_mesh_sig.count(id) != 0;
@@ -740,24 +948,15 @@ public:
                     }
                     continue;
                 }
-                const GeometryObject *g = geo->get_geometry(true);          // module_geometry.h:189
-                const PolyMesh *mesh = g ? CoreBaseObject::cast<PolyMesh>(g) : 0;
-                if (!mesh) {
-                    warn_once("nonpoly:" + id, id + " n'est pas une polymesh (" + str(obj->get_class_name())
-                              + ") : ignore en v1 -- utiliser une Polysphere, Polygrid, Polybox...");
-                    continue;
-                }
                 MeshData md;
-                if (!read_polymesh(*mesh, md)) {
-                    warn_once("empty:" + id, id + " : maillage vide ou illisible, ignore");
+                int subdiv = 0;
+                std::string why;
+                if (!object_mesh(obj, geo, md, subdiv, why)) {
+                    warn_once("geo:" + id, id + " (" + str(obj->get_class_name()) + ") : " + why + ", ignore");
                     continue;
                 }
-                Arrays arr;
-                arr.add("points", "f32", md.points.data(), md.points.size());
-                arr.add("triangles", "u32", md.triangles.data(), md.triangles.size());
-                if (!md.normals.empty()) arr.add("normals", "f32", md.normals.data(), md.normals.size());
-                if (!md.uvs.empty()) arr.add("uvs", "f32", md.uvs.data(), md.uvs.size());
-                const uint64_t sig = fnv1a(arr.payload);
+                Arrays arr = mesh_arrays(md);
+                const uint64_t sig = fnv1a(arr.payload) ^ (uint64_t)subdiv;
                 present[id] = true;
                 if (known && m_mesh_sig[id] == sig) {
                     // Geometrie identique : peut-etre seulement deplacee.
@@ -774,7 +973,8 @@ public:
                 std::string what = "mesh " + id + " : " + std::to_string(md.points.size() / 3) + " sommets, "
                                  + std::to_string(md.triangles.size() / 3) + " triangles, " + md.note;
                 ed.add("{\"op\":\"mesh\",\"id\":" + json_escape(id) + ",\"matrix\":" + json_matrix(matrix)
-                       + ",\"material\":null,\"arrays\":" + arr.json() + "}", std::move(arr.payload), what);
+                       + ",\"material\":null" + (subdiv ? ",\"subdiv\":" + std::to_string(subdiv) : std::string())
+                       + ",\"arrays\":" + arr.json() + "}", std::move(arr.payload), what);
                 ++m_sent_mesh;
             }
         }
@@ -784,6 +984,20 @@ public:
             ++m_sent_delete;
             m_mesh_matrix.erase(it->first);
             it = m_mesh_sig.erase(it);
+        }
+        // Ensembles d'instances d'abord, formes ensuite (une forme ne se
+        // retire qu'une fois plus rien ne l'utilise).
+        for (auto it = m_set_sig.begin(); it != m_set_sig.end();) {
+            if (sets_present.count(it->first)) { ++it; continue; }
+            ed.add("{\"op\":\"delete\",\"id\":" + json_escape(it->first) + "}", std::vector<char>(), "delete " + it->first);
+            ++m_sent_delete;
+            it = m_set_sig.erase(it);
+        }
+        for (auto it = m_shape_sig.begin(); it != m_shape_sig.end();) {
+            if (shapes_present.count(it->first)) { ++it; continue; }
+            ed.add("{\"op\":\"delete\",\"id\":" + json_escape(it->first) + "}", std::vector<char>(), "delete " + it->first);
+            ++m_sent_delete;
+            it = m_shape_sig.erase(it);
         }
 
         // --- camera --------------------------------------------------------
@@ -832,23 +1046,77 @@ public:
         m_warned.erase("nocam");
         const double w = (double)get_width(), h = (double)get_height();
         const double aspect = (h > 0.0) ? w / h : 1.0;
-        double hfov = 0.0;
-        // CameraPerspective : `field_of_view` est VERTICAL (doc de reference,
-        // CameraPerspective.html : « Horizontal fov is computed accordingly
-        // using the image aspect ratio »). CameraPerspectiveAdvanced porte
-        // directement `horizontal_field_of_view`.
-        if (const OfAttr *hf = cam->get_attribute("horizontal_field_of_view")) {
-            hfov = hf->get_double();
-        } else if (const OfAttr *vf = cam->get_attribute("field_of_view")) {
-            const double v = vf->get_double() * LUX_PI / 180.0;
-            hfov = 2.0 * atan(tan(v * 0.5) * aspect) * 180.0 / LUX_PI;
+        const std::string cname = str(cam->get_full_name());
+        auto num = [&](const char *n, double fb) { const OfAttr *x = cam->get_attribute(n); return x ? x->get_double() : fb; };
+        const GMathMatrix4x4d& cm = item->get_global_matrix();
+        std::string kind = "perspective", extra;
+        double hfov = 45.0;
+        double focal = 0.0;   // en unites de scene (metres : focal_length vaut 0.05 par defaut)
+        if (cam->is_kindof("CameraOrthographic")) {
+            // `size` = largeur visible (v2.5 : ortho_width).
+            kind = "orthographic";
+            extra += ",\"ortho_width\":" + json_number(num("size", 1.0));
+        } else if (cam->is_kindof("CameraPanoramic")) {
+            // Latitude-longitude 360 x 180 : la camera `environment` de LuxCore.
+            kind = "spherical";
+            const double hf = num("horizontal_field_of_view", 360.0), vf = num("vertical_field_of_view", 180.0);
+            if (hf < 359.9 || vf < 179.9)
+                warn_once("campano:" + cname, "camera " + cname + " : panoramique partielle (" + std::to_string((int)hf)
+                          + " x " + std::to_string((int)vf) + ") rendue en 360 x 180");
+            if (const OfAttr *st = cam->get_attribute("stereoscopic_mode"))
+                if (st->get_long() != 0) warn_once("camstereo:" + cname, "camera " + cname + " : stereoscopie non traduite (oeil central)");
         } else {
-            warn_once("camfov:" + str(cam->get_full_name()), "camera " + str(cam->get_full_name())
-                      + " sans champ de vision lisible : 45 degres");
-            hfov = 45.0;
+            if (cam->is_kindof("CameraFisheye"))
+                warn_once("camfish:" + cname, "camera " + cname + " : fisheye non disponible dans LuxCore, rendue en perspective");
+            // CameraPerspective : `field_of_view` est VERTICAL (doc de reference,
+            // CameraPerspective.html : « Horizontal fov is computed accordingly
+            // using the image aspect ratio »). CameraPerspectiveAdvanced (et
+            // CameraBokeh) portent `horizontal_field_of_view` et la focale.
+            if (const OfAttr *hf = cam->get_attribute("horizontal_field_of_view")) {
+                hfov = hf->get_double();
+                focal = num("focal_length", 0.0);
+            } else if (const OfAttr *vf = cam->get_attribute("field_of_view")) {
+                const double v = vf->get_double() * LUX_PI / 180.0;
+                hfov = 2.0 * atan(tan(v * 0.5) * aspect) * 180.0 / LUX_PI;
+                // Pas de focale sur CameraPerspective : celle d'un film 24 mm
+                // de haut (le vertical_aperture par defaut des cameras
+                // avancees) au meme champ vertical. Approximation pour la
+                // profondeur de champ seulement.
+                focal = 0.012 / tan(v * 0.5);
+            } else {
+                warn_once("camfov:" + cname, "camera " + cname + " sans champ de vision lisible : 45 degres");
+            }
+            extra += ",\"fov_deg\":" + json_number(hfov);
+            // Profondeur de champ (v2.5) : lens_radius = focale / (2 f-stop),
+            // en unites de scene ; mise au point par distance ou par objet.
+            const OfAttr *dof = cam->get_attribute("enable_dof");
+            if (dof && dof->get_bool() && focal > 0.0) {
+                const double fstop = num("f_stop", 5.6);
+                double focus = num("focus_distance", 5.0);
+                const OfAttr *fo = cam->get_attribute("focus_object");
+                OfObject *fobj = fo ? fo->get_object() : 0;
+                ModuleSceneItem *fitem = fobj ? fobj->get_module<ModuleSceneItem>() : 0;
+                if (fitem) {
+                    // distance le long de l'axe de visee (-Z local de la camera)
+                    const GMathMatrix4x4d& fm = fitem->get_global_matrix();
+                    double d = 0.0;
+                    for (unsigned r = 0; r < 3; ++r) d += (fm.get_item(r, 3) - cm.get_item(r, 3)) * -cm.get_item(r, 2);
+                    double zlen = 0.0;
+                    for (unsigned r = 0; r < 3; ++r) zlen += cm.get_item(r, 2) * cm.get_item(r, 2);
+                    if (zlen > 0.0) d /= sqrt(zlen);
+                    if (d > 1e-6) focus = d;
+                }
+                if (fstop > 0.0) {
+                    extra += ",\"fstop\":" + json_number(fstop) + ",\"focus_distance\":" + json_number(focus)
+                           + ",\"lens_radius\":" + json_number(focal / (2.0 * fstop));
+                }
+                if (const OfAttr *bl = cam->get_attribute("blades")) {
+                    if (bl->get_long() >= 3) extra += ",\"blades\":" + std::to_string(bl->get_long());
+                }
+            }
         }
-        const std::string header = "{\"op\":\"camera\",\"matrix\":" + json_matrix(to16(item->get_global_matrix()))
-                                 + ",\"fov_deg\":" + json_number(hfov) + "}";
+        const std::string header = "{\"op\":\"camera\",\"kind\":" + json_escape(kind)
+                                 + ",\"matrix\":" + json_matrix(to16(cm)) + extra + "}";
         if (header == m_camera_sig) return;
         m_camera_sig = header;
         ed.add(header, std::vector<char>(), "camera " + str(cam->get_full_name()));
@@ -944,7 +1212,7 @@ public:
         if (!ensure_server(w, h)) { m_settings_dirty = false; m_pending_dirt = 0; m_light_dirt = 0; m_camera_dirt = 0; return; }
         const bool full = !m_exported;
         if (full) {
-            m_mesh_sig.clear(); m_mesh_matrix.clear(); m_light_sig.clear();
+            m_mesh_sig.clear(); m_mesh_matrix.clear(); m_light_sig.clear(); m_shape_sig.clear(); m_set_sig.clear();
             m_camera_sig.clear(); m_render_sig.clear();
         }
         const int dirt = m_pending_dirt.exchange(0);

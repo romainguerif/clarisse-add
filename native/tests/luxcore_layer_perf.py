@@ -103,6 +103,23 @@ for i in range(COPIES):
     ix.cmds.SetValues([str(g) + ".spans[0]", str(g) + ".spans[1]", str(g) + ".scale[0]", str(g) + ".scale[2]",
                        str(g) + ".translate[0]"], [str(SPANS), str(SPANS), "10", "10", str(i * 11)])
     grids.append(g)
+INSTANCES = int(os.environ.get("LUX_PERF_INSTANCES", "10000"))
+scat = None
+if INSTANCES:
+    sgrid = ix.cmds.CreateObject("sgrid", "GeometryPolygrid", "Global", ctx)
+    ix.cmds.SetValues([str(sgrid) + ".scale[0]", str(sgrid) + ".scale[2]", str(sgrid) + ".translate[2]"], ["20", "20", "-15"])
+    pc = ix.cmds.CreateObject("pc", "GeometryPointCloud", "Global", ctx)
+    pc.get_attribute("geometry").set_object(sgrid)
+    ix.cmds.SetValues([str(pc) + ".point_count"], [str(INSTANCES)])
+    proto = ix.cmds.CreateObject("proto", "GeometryPolysphere", "Global", ctx)
+    ix.cmds.SetValues([str(proto) + ".scale[0]", str(proto) + ".scale[1]", str(proto) + ".scale[2]"], ["0.1", "0.1", "0.1"])
+    scat = ix.cmds.CreateObject("scat", "SceneObjectScatterer", "Global", ctx)
+    scat.get_attribute("geometry_support").set_object(pc)
+    ix.cmds.AddValues([str(scat) + ".geometry"], [str(proto)])
+    ix.cmds.AddValues([str(scat) + ".probability"], ["1"])
+    ix.cmds.AddValues([str(scat) + ".id"], ["0"])
+    say("scatterer de %d instances (polysphere de 224 triangles) : %.1f M triangles instancies"
+        % (INSTANCES, INSTANCES * 224 / 1e6))
 lamp = ix.cmds.CreateObject("lamp", "LightPhysicalDistant", "Global", ctx)
 say("%d grille(s) de %d x %d spans creees" % (COPIES, SPANS, SPANS))
 mem1, _ = memory_mb()
@@ -123,6 +140,8 @@ step("export complet", lambda: None, wait=4.0)
 step("deplacement d'une grille (xform)", lambda: ix.cmds.SetValues([str(grids[0]) + ".translate[1]"], ["0.5"]))
 step("changement de geometrie (spans + 1)",
      lambda: ix.cmds.SetValues([str(grids[0]) + ".spans[0]"], [str(SPANS + 1)]), wait=4.0)
+if scat is not None:
+    step("scatterer deplace (matrices des instances seules)", lambda: ix.cmds.SetValues([str(scat) + ".translate[1]"], ["0.2"]))
 step("lumiere modifiee (rien a relire)", lambda: ix.cmds.SetValues([str(lamp) + ".intensity"], ["2"]))
 say("etat du serveur : %s" % layer.get_attribute("server_state").get_string())
 ix.cmds.DeleteItems([str(image)])

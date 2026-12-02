@@ -224,3 +224,29 @@ points que v2.2 ne dit pas et dont le layer et le serveur ont besoin :
 Écart : pas de `LuxTextureFresnelpreset` — sa propriété LuxCore s'appelle
 `name`, mot réservé de Clarisse (cmagen refuse l'attribut). `metal2.preset`
 couvre le besoin.
+
+## 2026-12-02 — session layer — géométries v2 : `subdiv`, `shape`, `instances`
+
+Mesuré dans cnode (`native/tests/luxcore_layer_geo_probe.py`, docs/luxcore-layer.md §10) :
+`ModuleSceneObject::get_geometries` rend, pour un `SceneObjectScatterer`, une
+entrée par instance (50 instances → 50 entrées, **1 seule géométrie de base**,
+chacune avec sa matrice monde) et, pour un `SceneObjectCombiner`, ses membres.
+
+1. **`mesh.subdiv`** (entier, optionnel) : niveau de subdivision Catmull-Clark
+   (`raytrace_tessellation_level` de Clarisse quand `enable_subdivision_surface`).
+   Le client envoie la **cage** (polygones triangulés en éventail, comme
+   aujourd'hui) ; le serveur l'enveloppe dans une forme LuxCore `subdiv`
+   (`maxlevel` = `subdiv`). NB : la cage triangulée se subdivise en triangles,
+   pas en quads — si le serveur préfère les quads d'origine, demander un
+   tableau `faces` (u32 nombre de sommets par polygone) en plus.
+2. **`shape`** : `{id, arrays}` (+ `subdiv` optionnel), même charge que `mesh`,
+   mais **ne crée aucun objet** : la géométrie seule, partagée par des instances.
+3. **`instances`** : `{id, shape, material, arrays: [{name: "matrices", dtype:
+   "f32", count: 16·N}]}` — N objets LuxCore partageant la forme `shape`,
+   matrices ligne par ligne comme `matrix` (translation en 3/7/11). Remplace
+   entièrement l'ensemble `id` précédent ; `delete id` le retire. Pas de
+   `xform` : un déplacement renvoie `instances` (les matrices seules, sans
+   géométrie). Côté serveur, `Scene.DuplicateObject` de pyluxcore est fait
+   pour ça.
+   Id d'un ensemble : `<chemin de l'arbre>|<chemin du prototype>` ; id d'une
+   forme : `shape:<chemin du prototype>`.
