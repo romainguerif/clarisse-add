@@ -390,3 +390,23 @@ sur `hello`, `bokeh`, `web`.
 inexistant (`mirror.cpp:255, 353, 355, 429-430`) — un en-tête d'aide n'a
 manifestement pas été commité. `mirror.dll` est donc absent : la node
 GeometryMirror manquera au prochain lancement tant que ce n'est pas réparé.
+
+---
+
+## 7. Résultat de l'essai dans Clarisse ouvert (2026-12-02, 11:40-11:48)
+
+Fait par Romain après le correctif `b034afc`. **Tout marche, sans plantage.**
+
+- **Voie 1 (minuteur, défaut)** : l'image s'affine seule dans l'Image View.
+- **Changements de scène** : 244 déplacements de `probe_ball` (vus en
+  `watched_object` et `__geometries__`), la caméra (`active_camera`), une
+  lumière (`__lights__`) ; l'image repart à chaque fois.
+- **Voie 0 (progressif en tuiles 64x64)** : 64 passes en 12,9 s à 1920x1080,
+  bruit RMS 0,33 -> 0,058, affichage en cours d'évaluation.
+- **`must_stop_evaluation` tombe sur la bonne entrée de vtable** : « évaluation
+  interrompue par Clarisse à la passe 8 » quand la scène change pendant
+  l'évaluation, puis reprise.
+
+Journal complet : `%APPDATA%\Isotropix\Clarisse\layer_probe.log`.
+Le côté Clarisse du pont interactif est donc établi ; le reste du risque est
+dans le transfert entre processus et la traduction de scène vers LuxCore.
