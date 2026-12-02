@@ -17,6 +17,9 @@ chaque décision.
 - 2026-12-02 : **« code tout, go »** — pas d'essai dans Clarisse pour
   l'instant ; tout doit fonctionner : **système de caméras, lumières par
   layer, Render Manager, AOV Manager**, matériaux. Contrat v2 publié (c4e6d32).
+- 2026-12-02 : AOV gérés **dans l'AOV Editor natif** ; Romain : « fonce »
+  sans vérification GUI préalable → refonte de LayerLux en `ModuleLayer3d` +
+  `RendererLux`, avec une variante `LayerLuxSimple` de secours.
 
 ## Fichiers partagés (au maître seul)
 
@@ -28,10 +31,10 @@ Demandes de changement du contrat : `docs/contract-changes.md` (ajout seulement)
 
 | Nom | Id | Modèle | Fichiers attribués | Statut |
 |---|---|---|---|---|
-| lux-serveur | local_42789caa-6442-4103-b2c8-8d58ff61ddf1 | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md` | v1 commité f100c55 ; v2 en cours (calibrage au serveur, textures, caméras, groupes, final+AOV, cache) |
-| lux-layer | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | v1 commité 11b1b4c ; en cours : calibrage, puis matériaux, géométries/instances, caméras, lumières par layer, Render/AOV |
-| lux-materiaux | local_c441658c-b1e0-4a49-a231-614a43c3823f | Opus | `native/luxcore_materials/`, `native/tests/luxcore_materials_*`, `docs/luxcore-materials.md` | lancée 2026-12-02 |
-| etude-render-aov | local_3edaccee-9220-4553-b23b-4b140ffaa1b9 | Opus | `docs/clarisse-render-aov.md`, `native/tests/etude_*` | lancée 2026-12-02 (étude, pas de code de production) |
+| lux-serveur | local_42789caa-6442-4103-b2c8-8d58ff61ddf1 | Opus | `luxcore/server/`, `luxcore/tests/`, `docs/luxcore-serveur.md`, **+ `install.py`, `luxcore/install_luxcore.py` (délégués)** | v3 commité 32d352f ; en cours : installation en un clic |
+| lux-layer | local_328f169a-12d1-495f-86e8-ba34aa340339 | Opus | `native/luxcore_layer/`, `native/tests/luxcore_layer_*`, `docs/luxcore-layer.md` | calibrage+robustesse 5e27fd0, géométries 023743e ; en cours : batch, caméras, puis refonte `ModuleLayer3d` (+ `LayerLuxSimple` de secours), lumières par layer, mattes, motion blur, matériaux |
+| lux-materiaux | local_c441658c-b1e0-4a49-a231-614a43c3823f | Opus | `native/luxcore_materials/`, `native/tests/luxcore_materials_*`, `docs/luxcore-materials.md` | en cours |
+| etude-render-aov | local_3edaccee-9220-4553-b23b-4b140ffaa1b9 | Opus | `docs/clarisse-render-aov.md`, `native/tests/etude_*`, **`native/luxcore_renderer/`, `native/tests/luxcore_renderer_*`** | étude commitée 19927cf / 2d20a4d ; en cours : code `RendererLux` (AOV dans l'AOV Editor natif) |
 | fix-mirror | local_44ea3b90-9e13-49a1-9670-9c3a64f459eb | Sonnet | `native/mirror/`, `native/tests/mirror_*` | terminé, vérifié, commité a8bd2b7 |
 
 Règle git pour toutes : lecture seule (status, diff, log). Le maître commite.
