@@ -1,0 +1,10 @@
+{
+  "comment": "gain LuxCore = intensity recue (intensity x 2^exposure de Clarisse) x facteur ; pour area : x facteur x 4 / aire monde du maillage (contrat v3 ; Clarisse emet un flux fixe, LuxCore une radiance ; 4 m2 = plan par defaut). Mesure de la session layer (docs/luxcore-layer.md par. 7) : meme scene rendue par RendererRaytracer de Clarisse et par LuxCore, une lumiere a la fois, intensity 1, gris 0,5 ; rapport Clarisse / LuxCore sur le sol et la sphere. 2026-12-02.",
+  "factors": {
+    "point": 3.12,
+    "spot": 0.87,
+    "distant": 10.45,
+    "area": 1.0,
+    "env": 1.0
+  }
+}

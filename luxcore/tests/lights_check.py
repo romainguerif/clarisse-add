@@ -93,13 +93,37 @@ def main():
             floor = float(lum[int(H * 0.80):, :].mean())          # bas de l'image = sol devant
             centre = float(lum[int(H * 0.72):int(H * 0.9), int(W * 0.35):int(W * 0.65)].mean())
             bord = float(lum[int(H * 0.85):, :int(W * 0.1)].mean())
-            if kind == "spot":       # disque eclaire sous la sphere, bord dans le noir
-                ok = f > f0 and centre > 0.005 and centre > 5 * bord
+            if kind == "spot":       # disque eclaire sous la sphere, le reste dans le noir
+                disque = float((lum > 10 * max(bord, 1e-5)).mean())
+                ok = f > f0 and 0.005 < disque < 0.3
+                centre = disque          # affiche : part de l'image dans le disque
             else:
                 ok = f > f0 and floor > 0.01
             ok_all &= ok
             print("[%s] %-8s frame %d spp %d sol %.4f centre %.4f bord %.4f"
                   % ("OK" if ok else "ECHEC", kind, f, spp, floor, centre, bord), flush=True)
+        # area en flux fixe (contrat v3 : gain = intensity x 4 / A) : meme intensite,
+        # carre de 1 m2 puis de 4 m2 a 3 m -> meme eclairement du sol (a ~15 % pres :
+        # le grand carre eclaire un peu plus large)
+        sols = {}
+        for half in (0.5, 1.0):
+            q = ([(-half, 0, -half), (half, 0, -half), (half, 0, half), (-half, 0, half)],
+                 [(0, 1, 2), (0, 2, 3)])
+            f0 = shm.frame()
+            c.send({"op": "begin"})
+            c.send({"op": "delete", "id": "L"})
+            c.send({"op": "light", "id": "L", "kind": "area", "matrix": F.translation(0, 3, 0),
+                    "color": [1, 1, 1], "intensity": 5},
+                   [("points", "f32", q[0]), ("triangles", "u32", q[1])])
+            c.send({"op": "end"})
+            time.sleep(1.2)
+            f, spp, flags, img = shm.read()
+            sols[half] = float(img[int(H * 0.8):, :, :3].mean())
+        ratio = sols[1.0] / max(sols[0.5], 1e-9)
+        ok = 0.85 < ratio < 1.25
+        ok_all &= ok
+        print("[%s] area en flux : sol %.4f (1 m2) / %.4f (4 m2), rapport %.2f"
+              % ("OK" if ok else "ECHEC", sols[0.5], sols[1.0], ratio), flush=True)
         errs = [m for m in c.logs if m.get("op") == "error"]
         warn_mat = [m for m in c.logs if "n_existe_pas" in m.get("msg", "")]
         print("[%s] materiau inconnu signale par un log" % ("OK" if warn_mat else "ECHEC"))

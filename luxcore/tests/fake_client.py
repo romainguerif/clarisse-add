@@ -134,6 +134,7 @@ class Client:
                 parts.append(a.tobytes())
             payload = b"".join(parts)
         h = json.dumps(head).encode("utf-8")
+        self.sock.settimeout(120)       # poll() laisse un delai minuscule : pas pour un gros envoi
         self.sock.sendall(struct.pack("<II", len(h), len(payload)) + h + payload)
 
     def poll(self, timeout=0.0):
@@ -169,10 +170,21 @@ class Client:
         raise TimeoutError("pas de %s en %.0f s" % (op, tmax))
 
 
+AOV_ENTRY = 48          # contrat v2.7 : char nom[32], uint32 canaux, uint32 reserve, uint64 offset
+
+
+def shm_layout(w, h, aov_channels=()):
+    """(debut des tampons beauty, taille totale) pour une liste de canaux d'AOV."""
+    n = len(aov_channels)
+    data0 = HEADER if n == 0 else (HEADER + AOV_ENTRY * n + 63) // 64 * 64
+    return data0, data0 + 2 * w * h * 16 + sum(w * h * c * 4 for c in aov_channels)
+
+
 class Shm:
-    def __init__(self, name, w, h):
+    def __init__(self, name, w, h, aov_channels=()):
+        """Cree le mapping comme le fera LayerLux, dimensionne pour les AOV prevus."""
         self.w, self.h = w, h
-        self.size = HEADER + 2 * w * h * 16
+        self.size = shm_layout(w, h, aov_channels)[1]
         self.mm = mmap.mmap(-1, self.size, tagname=name)   # CreateFileMapping
         self.mm[0:8] = b"LUXSHM01"
         struct.pack_into("<IIIIQII", self.mm, 8, w, h, 4, 0, 0, 0, 0)
@@ -180,13 +192,32 @@ class Shm:
     def frame(self):
         return struct.unpack_from("<Q", self.mm, 24)[0]
 
+    def aov_table(self):
+        n, = struct.unpack_from("<I", self.mm, 40)
+        out = []
+        for i in range(n):
+            name, ch, _r, off = struct.unpack_from("<32sIIQ", self.mm, HEADER + i * AOV_ENTRY)
+            out.append((name.rstrip(b"\0").decode("ascii"), ch, off))
+        return out
+
+    def read_aov(self, name):
+        for nm, ch, off in self.aov_table():
+            if nm == name:
+                n = self.w * self.h * ch
+                return np.frombuffer(self.mm[off:off + n * 4], dtype="<f4").reshape(self.h, self.w, ch).copy()
+        raise KeyError(name)
+
+    def data0(self):
+        n, = struct.unpack_from("<I", self.mm, 40)
+        return shm_layout(self.w, self.h, [1] * n)[0]
+
     def read(self):
         """Protocole du contrat : frame, front, copie, relit frame."""
         for _ in range(10):
             f1 = self.frame()
             front, = struct.unpack_from("<I", self.mm, 20)
             spp, flags = struct.unpack_from("<II", self.mm, 32)
-            off = HEADER + front * self.w * self.h * 16
+            off = self.data0() + front * self.w * self.h * 16
             img = np.frombuffer(self.mm[off:off + self.w * self.h * 16], dtype="<f4").reshape(self.h, self.w, 4).copy()
             if self.frame() == f1:
                 return f1, spp, flags, img
@@ -204,9 +235,10 @@ class Shm:
 
 
 def sanity(img):
-    """(toutes finies, max RVB, part d'alpha nul). Ici le fond (au-dela du sol,
-    bande du haut) fait ~3 % d'alpha nul ; un apercu RTPATHOCL debruite par erreur
-    donnait ~93 % et des valeurs ~1e9."""
+    """(toutes finies, max RVB, part d'alpha nul). Ici le fond (au-dela du sol)
+    fait ~25 % d'alpha nul depuis le correctif de cadrage ; un apercu RTPATHOCL
+    debruite par erreur donnait ~93 % et des valeurs ~1e9, un film PATHOCL
+    incomplet (une ligne sur deux vide) ~67 %."""
     fin = bool(np.isfinite(img).all())
     mx = float(np.nanmax(img[:, :, :3])) if img.size else 0.0
     a0 = float((img[:, :, 3] <= 0).mean())
@@ -215,7 +247,7 @@ def sanity(img):
 
 def sanity_ok(img):
     fin, mx, a0 = sanity(img)
-    return fin and mx < 1e4 and a0 < 0.2
+    return fin and mx < 1e4 and a0 < 0.35
 
 
 def to_png(img, path):

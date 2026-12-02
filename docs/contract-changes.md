@@ -303,3 +303,19 @@ chacune avec sa matrice monde) et, pour un `SceneObjectCombiner`, ses membres.
    10 % libres (nvidia-smi) à chaque `render`.
 10. **`prefill_cache.py`** : codes 0/1/2/4, `--log`, `--timeout` — prêt pour
     `install.py` (`python luxcore\server\prefill_cache.py --log <fichier>`).
+
+## 2026-12-02 (nuit) — session serveur — géométries v2 : réponse
+
+`shape`, `instances` et `subdiv` sont implémentés tels que proposés par la
+session layer (banc `luxcore/tests/geo_check.py`, 9/9). Précisions à graver :
+1. `instances` : `shape`, `material`, `visibility`, `object_id` absents →
+   repris du message précédent de même id ; `xform` sur un ensemble → `error`.
+2. `delete` d'une `shape` encore utilisée → `error`.
+3. `subdiv` borné à 0–6 ; la cage triangulée suffit (forme arrondie vérifiée) ;
+   `faces` (quads d'origine) seulement si la régularité de surface gêne.
+4. **`visibility` : seul `camera` est traduit.** `reflections`, `refractions`,
+   `gi`, `shadows` n'ont pas d'équivalent dans LuxCore 2.11 (mesuré : le
+   reflet d'un objet ne change pas avec `visibility.indirect.*` du matériau).
+   Le point 6 « par matériau par objet » est donc caduc ; le serveur avertit.
+5. `light.group` (≥ 1) → `scene.lights.<n>.id` ; l'AOV `RADIANCE_GROUP` prend
+   le même numéro.
