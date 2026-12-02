@@ -166,3 +166,120 @@ par `EndSceneEdit`.
 ## 6. Versions
 
 - **v1 — 2026-12-02** : première version.
+
+---
+
+# Contrat v2 — 2026-12-02 (complète et, en cas de conflit, remplace la v1)
+
+Intègre `docs/contract-changes.md` jusqu'au 2026-12-02 midi, et ouvre le
+périmètre complet demandé par Romain : **matériaux dans le Shader Editor,
+système de caméras, lumières par layer, Render Manager, AOV Manager**.
+
+## v2.1 — Précisions de la v1 (désormais la règle)
+
+- `arrays[].count` = nombre de **scalaires** (`points` de N sommets → 3N).
+- Matrices : 16 valeurs `get_item(ligne, colonne)` ligne par ligne, p' = M·p,
+  translation aux indices 3, 7, 11. Le serveur convertit.
+- `error` porte `failed_op`.
+- `xform` ne vaut que pour `mesh` et `light area` ; les autres lumières sont
+  renvoyées entières par `light`.
+- Éditions hors `begin`/`end` acceptées, encadrées par le serveur.
+- Lumières : `spot.cone_deg` = **demi-angle** (le client divise `cone_angle`
+  de Clarisse par 2) ; `distant` propage vers −Z local ; `area` émet vers −Z
+  local ; `env` : `file` → `infinite`, sinon `constantinfinite`.
+  `intensity` = `intensity × 2^exposure`. **La conversion d'unités
+  Clarisse → LuxCore (calibrage) est faite au serveur**, par type de lumière,
+  pour que le client envoie le monde Clarisse tel quel.
+- Environnement du serveur : le client retire `PYTHON*` hérités, pose
+  `PYTHONUNBUFFERED=1`, `PYTHONIOENCODING=utf-8` ; journal serveur dans
+  `%APPDATA%\Isotropix\Clarisse\luxcore_server.log` ; `CLARISSE_LUX_SERVER_SCRIPT`
+  remplace le script du serveur (bancs).
+- §4 : interactif = **RTPATHOCL** ; PhotonGI et `final` = PATHOCL. Cache des
+  noyaux par redirection de `TMP`/`TEMP` du processus serveur vers
+  `%LOCALAPPDATA%\ClarisseAdd\luxcore_kernel_cache`. Débruitage : jamais sur
+  la 1re image d'une session ni sur l'aperçu RTPATHOCL ; en PATHOCL rien sous
+  4 spp. `render.caustics_idle_s` optionnel (défaut 1,0).
+
+## v2.2 — Matériaux et textures : nodes Clarisse `Lux*`
+
+Les nodes vivent dans `native/luxcore_materials/` (session matériaux). Le
+layer ne les connaît **que par cette convention**, jamais par leur code :
+
+- Classe Clarisse `LuxMaterial<Type>` (dérivée de `Material`) et
+  `LuxTexture<Type>` (dérivée de `Texture` ou `TextureSpatial`).
+- Attribut chaîne caché `lux_type` = la valeur LuxCore de `type`
+  (`glass`, `disney`, `matte`, `imagemap`, …).
+- Chaque autre attribut du groupe `lux` porte une propriété LuxCore : nom de
+  l'attribut = nom de la propriété avec `.` remplacé par `__`
+  (`transparency.front` → `transparency__front`). Types : double/long/bool →
+  scalaire, couleur/vec3 → 3 valeurs, chaîne/fichier → chaîne.
+- Un attribut **texturable** branché sur un autre node `LuxTexture*` → la
+  valeur envoyée est `{"tex": "<id du node branché>"}` ; branché sur une
+  texture **native** Clarisse → le layer tente la traduction v2.4, sinon
+  valeur constante de l'attribut.
+- Attributs de réglage communs à tous les `LuxMaterial*` (groupe `lux_common`) :
+  `holdout__enable`, `shadowcatcher__enable`,
+  `shadowcatcher__onlyinfinitelights`, `photongi__enable`,
+  `transparency__front`, `transparency__back`, `id`, `emission*`,
+  `visibility__indirect__*`.
+- Le layer parcourt le graphe en profondeur, envoie d'abord les `texture`,
+  puis les `material`, avec `props` = dict des attributs convertis + `type`.
+- **Dans le serveur**, une valeur `{"tex": id}` est remplacée par le nom
+  assaini de la texture `id`.
+- Rendu Clarisse natif et 3D View : chaque `LuxMaterial*` évalue une
+  approximation CPU (couleur diffuse, rugosité, opacité) pour que la scène
+  reste lisible hors LuxCore.
+
+## v2.3 — Affectation et shading groups
+
+Un polymesh à plusieurs shading groups est envoyé en **un `mesh` par groupe**,
+id = `<chemin>|<shading group>`. Un `xform` du parent est répété pour chaque
+sous-mesh. Matériau d'un groupe : celui que Clarisse affecte (y compris par
+override du layer) ; `LuxMaterial*` → son id ; matériau natif → traduction
+v2.4 ; sinon `null`.
+
+## v2.4 — Traduction des matériaux natifs (best effort, côté layer)
+
+`MaterialPhysicalStandard` → `disney` ; `MaterialPhysicalDiffuse` → `matte` ;
+`MaterialPhysicalDielectric` → `glass`/`roughglass` ; `MaterialPhysicalConductor`
+→ `metal2` ; `TextureMapFile` → `imagemap` ; constantes → valeurs. Le reste →
+gris et un `log warn` qui nomme le node. La table exacte est tenue dans
+`docs/luxcore-layer.md`.
+
+## v2.5 — Caméras
+
+`camera` gagne : `kind` (`perspective`/`orthographic`/`spherical`/`cylindrical`
+selon ce que LuxCore sait faire), `ortho_width`, `fstop` + `focus_distance` +
+`lens_radius` (profondeur de champ), `blades`, `screen_window` (décalage de
+film), `shutter_open`/`shutter_close` et `matrix_close` (flou de bougé caméra),
+`clip_near`/`clip_far`. Le layer lit les attributs de la caméra Clarisse
+active du layer ; ce qu'il ne sait pas traduire → `log warn`.
+
+## v2.6 — Lumières par layer
+
+Le layer n'envoie **que** les lumières de son groupe `lights` (et les
+géométries de son groupe `geometries`), comme un Layer 3D. Le light linking
+(si Clarisse l'expose sur le layer ou l'objet) se traduit en **groupes de
+radiance** LuxCore : champ `light.group` (entier), et l'AOV `RADIANCE_GROUP`
+correspondant.
+
+## v2.7 — Rendu final, Render Manager, AOV
+
+À préciser par la session d'étude Render/AOV (`docs/clarisse-render-aov.md`),
+mais le serveur doit déjà savoir :
+
+- `render` `mode: final` avec `halt_spp` et/ou `halt_time`, `outputs` : liste
+  de noms de sorties LuxCore (`RGBA`, `ALPHA`, `DEPTH`, `SHADING_NORMAL`,
+  `POSITION`, `DIRECT_DIFFUSE`, `INDIRECT_DIFFUSE`, `DIRECT_GLOSSY`,
+  `INDIRECT_GLOSSY`, `INDIRECT_SPECULAR`, `EMISSION`, `CAUSTIC`, `ALBEDO`,
+  `OBJECT_ID`, `MATERIAL_ID`, `OBJECT_ID_MASK` avec `id`, `MATERIAL_ID_MASK`
+  avec `id`, `DIRECT_SHADOW_MASK`, `INDIRECT_SHADOW_MASK`,
+  `RADIANCE_GROUP` avec `id`).
+- Chaque sortie demandée est publiée dans la mémoire partagée à la suite du
+  beauty : l'en-tête gagne à l'offset 40 un `uint32 n_aov`, et à l'offset 64
+  une **table** de `n_aov` entrées `{char[32] nom, uint32 canaux, uint64
+  offset}` avant les tampons (la v1 reste valide pour `n_aov = 0`). Les AOV
+  sont publiés à la fin du rendu final et, en interactif, seulement si
+  demandés.
+- `status.state = done` quand le rendu final est terminé ; le client lit
+  alors tout et rend la main.
